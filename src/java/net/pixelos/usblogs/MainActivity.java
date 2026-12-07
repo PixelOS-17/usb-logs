@@ -74,8 +74,8 @@ public final class MainActivity extends Activity {
                 "Connect the cable and start Android Auto or file transfer. Wait until it fails or"
                 + " drops, then leave the cable in for another 30 seconds before unplugging."),
         new Scenario("camera", "Camera",
-                "Open the camera and repeat what fails. Write which camera app, mode and lens you"
-                + " used."),
+                "Open the camera and repeat what fails. If it freezes, leave it on screen for 30"
+                + " seconds. Write which camera app, mode and lens you used."),
         new Scenario("audio", "Bluetooth or sound",
                 "For Bluetooth, first set Developer options > Enable Bluetooth HCI snoop log to"
                 + " Enabled and turn Bluetooth off and on. Then repeat the problem: pairing, music,"
