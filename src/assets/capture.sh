@@ -11,7 +11,7 @@ last=$base/last
 tag=PixelOSLogs
 
 # The ids must match MainActivity.SCENARIOS.
-scenarios="reboot crash usb camera audio network battery display other"
+scenarios="reboot crash usb camera audio network battery display lag other"
 
 show_files() {
 	for f in "$@"; do
@@ -120,6 +120,28 @@ collect_crashes() {
 	dumpsys dropbox --print > "$dir/dropbox.txt" 2>&1
 }
 
+# perfetto may only write its output under /data/misc/perfetto-traces.
+trace_file() {
+	echo "/data/misc/perfetto-traces/pixelos-logs-${dir##*/}.pftrace"
+}
+
+# Stop sends perfetto SIGTERM, on which it ends the trace and writes the file. Waits for that,
+# then moves the trace into the session.
+save_trace() {
+	[ -f "$dir/perfetto.pid" ] || return 0
+	# After a reboot the saved pid may belong to another process.
+	if same_boot; then
+		read -r pid < "$dir/perfetto.pid"
+		n=0
+		while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 60 ]; do
+			sleep 0.5
+			n=$((n + 1))
+		done
+	fi
+	trace=$(trace_file)
+	cp "$trace" "$dir/" 2>> "$dir/errors.txt" && rm -f "$trace"
+}
+
 collect_pstore() {
 	pstore=/sys/fs/pstore
 	if ! cp -r "$pstore" "$dir/pstore" 2>> "$dir/errors.txt"; then
@@ -168,6 +190,11 @@ scenario_state() {
 	display)
 		dump SurfaceFlinger display input fingerprint face biometric
 		;;
+	lag)
+		dump gfxinfo
+		# The reset makes the SystemUI numbers taken at stop cover only the capture.
+		dumpsys gfxinfo com.android.systemui framestats reset > "$out-gfxinfo-systemui.txt" 2>&1
+		;;
 	esac
 }
 
@@ -183,6 +210,9 @@ scenario_files() {
 	battery)
 		dumpsys batterystats > "$dir/batterystats.txt" 2>&1
 		;;
+	lag)
+		save_trace
+		;;
 	esac
 }
 
@@ -195,6 +225,13 @@ scenario_poll() {
 	reboot|battery)
 		poll battery_state 10 > "$dir/battery.txt" 2>&1 &
 		echo $! >> "$dir/pids"
+		;;
+	lag)
+		# A ring buffer, so the trace keeps the most recent part of the capture.
+		perfetto -o "$(trace_file)" -t 30m -b 64mb -a '*' sched freq idle am wm gfx view input \
+			binder_driver hal dalvik > "$dir/perfetto.txt" 2>&1 &
+		echo $! >> "$dir/pids"
+		echo $! > "$dir/perfetto.pid"
 		;;
 	camera)
 		# The shell user may not signal app processes.

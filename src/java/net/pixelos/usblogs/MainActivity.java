@@ -89,6 +89,11 @@ public final class MainActivity extends Activity {
         new Scenario("display", "Screen, touch, fingerprint or face unlock",
                 "Repeat the problem: lock and unlock, touch the part of the screen that fails, or"
                 + " use the fingerprint sensor or face unlock."),
+        new Scenario("lag", "Lag or stutter",
+                "Tap Start, then repeat what lags for about 20 seconds, for example pull Quick"
+                + " Settings open and closed. Come back and tap Stop right away, because the trace"
+                + " keeps only the most recent part. Frame timing and the trace need Root or"
+                + " Shizuku."),
         new Scenario("other", "Something else",
                 "Make the problem happen, then describe what you did and what went wrong."),
     };
