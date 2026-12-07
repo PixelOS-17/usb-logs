@@ -77,19 +77,17 @@ poll() {
 	done
 }
 
-# Dumps the thread stacks of the app on screen every 10 seconds, for hangs that raise no ANR.
-# Four slots are reused, and a closed app keeps the dumps taken while it was open.
+# Asks the app on screen for its thread stacks every 10 seconds, for hangs that raise no ANR.
+# The dumps land in /data/anr, which collect_crashes copies. debuggerd -j cannot be used:
+# SELinux does not let apps write into a pipe that a root shell opened.
 poll_stacks() {
-	mkdir -p "$dir/stacks"
-	n=0
 	while :; do
 		sleep 10
 		app=$(dumpsys activity activities 2>&1 |
 			sed -n 's/^ *ResumedActivity: ActivityRecord{[^ ]* u[0-9]* \([^/]*\)\/.*/\1/p' | head -n 1)
 		[ -n "$app" ] && [ "$app" != net.pixelos.usblogs ] || continue
 		for pid in $(pidof "$app"); do
-			n=$(((n + 1) % 4))
-			timeout 20 debuggerd -j "$pid" > "$dir/stacks/$app-$pid-$n.txt" 2>&1
+			kill -QUIT "$pid"
 		done
 	done
 }
@@ -199,7 +197,7 @@ scenario_poll() {
 		echo $! >> "$dir/pids"
 		;;
 	camera)
-		# debuggerd refuses to run for the shell user.
+		# The shell user may not signal app processes.
 		if [ "$(id -u)" = 0 ]; then
 			poll_stacks &
 			echo $! >> "$dir/pids"
