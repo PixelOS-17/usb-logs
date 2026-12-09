@@ -94,6 +94,11 @@ public final class MainActivity extends Activity {
                 + " Settings open and closed. Come back and tap Stop right away, because the trace"
                 + " keeps only the most recent part. Frame timing and the trace need Root or"
                 + " Shizuku."),
+        new Scenario("captions", "Live Caption",
+                "Tap Start, restart the phone and unlock it. Once the Live Caption button is back in"
+                + " the volume panel, or Live Caption asks you to update your software, open this"
+                + " app and tap Stop. If it breaks without a restart, tap Stop when it does. Needs"
+                + " Root or Shizuku; with Shizuku, start Shizuku again after the restart."),
         new Scenario("other", "Something else",
                 "Make the problem happen, then describe what you did and what went wrong."),
     };

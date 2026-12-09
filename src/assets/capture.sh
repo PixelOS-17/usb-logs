@@ -11,7 +11,7 @@ last=$base/last
 tag=PixelOSLogs
 
 # The ids must match MainActivity.SCENARIOS.
-scenarios="reboot crash usb camera audio network battery display lag other"
+scenarios="reboot crash usb camera audio network battery display lag captions other"
 
 show_files() {
 	for f in "$@"; do
@@ -195,6 +195,19 @@ scenario_state() {
 		# The reset makes the SystemUI numbers taken at stop cover only the capture.
 		dumpsys gfxinfo com.android.systemui framestats reset > "$out-gfxinfo-systemui.txt" 2>&1
 		;;
+	captions)
+		# Android System Intelligence writes both settings; the volume dialog shows its Live
+		# Caption button from the second one.
+		section settings get secure odi_captions_enabled
+		section settings get secure odi_captions_volume_ui_enabled
+		section getprop persist.log.tag.AiAiCaptions
+		filtered 'versionName|versionCode|lastUpdateTime|codePath' dumpsys package com.google.android.as
+		# Root only: ASI's stored Live Caption switches, and whether its downloaded language
+		# packs are still on disk.
+		section grep -r captions_settings /data/user_de/0/com.google.android.as/shared_prefs \
+			/data/user/0/com.google.android.as/shared_prefs
+		section du -k -d 3 /data/user/0/com.google.android.as
+		;;
 	esac
 }
 
@@ -212,6 +225,9 @@ scenario_files() {
 		;;
 	lag)
 		save_trace
+		;;
+	captions)
+		setprop persist.log.tag.AiAiCaptions ""
 		;;
 	esac
 }
@@ -232,6 +248,11 @@ scenario_poll() {
 			binder_driver hal dalvik > "$dir/perfetto.txt" 2>&1 &
 		echo $! >> "$dir/pids"
 		echo $! > "$dir/perfetto.pid"
+		;;
+	captions)
+		# ASI logs much of its Live Caption state below INFO. The persistent property keeps that
+		# logging on through the restart the capture asks for; stop clears it.
+		setprop persist.log.tag.AiAiCaptions VERBOSE
 		;;
 	camera)
 		# The shell user may not signal app processes.
@@ -372,6 +393,8 @@ cmd_stop() {
 	else
 		# The saved pids belong to the previous boot and may now be other processes.
 		echo "The phone rebooted during this capture." >> "$dir/daemon.txt"
+		# The capture's own logcat ended at the reboot.
+		logcat -b all -d -v threadtime > "$dir/logcat-this-boot.txt" 2>&1
 	fi
 	snapshot "$dir/end"
 	finish
