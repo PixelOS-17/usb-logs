@@ -202,11 +202,21 @@ scenario_state() {
 		section settings get secure odi_captions_volume_ui_enabled
 		section getprop persist.log.tag.AiAiCaptions
 		filtered 'versionName|versionCode|lastUpdateTime|codePath' dumpsys package com.google.android.as
+		filtered 'versionName|versionCode|lastUpdateTime|codePath' dumpsys package com.google.android.tts
 		# Root only: ASI's stored Live Caption switches, and whether its downloaded language
-		# packs are still on disk.
-		section grep -r captions_settings /data/user_de/0/com.google.android.as/shared_prefs \
-			/data/user/0/com.google.android.as/shared_prefs
-		section du -k -d 3 /data/user/0/com.google.android.as
+		# packs are still on disk. Android 17 QPR2 isolates ASI under a -pcc data directory.
+		found=0
+		for d in /data/user_de/0/com.google.android.as-pcc /data/user/0/com.google.android.as-pcc \
+			/data/user_de/0/com.google.android.as /data/user/0/com.google.android.as; do
+			[ -d "$d/shared_prefs" ] || continue
+			found=1
+			section grep -r -E 'captions_settings|is_first_migration' "$d/shared_prefs"
+		done
+		[ "$found" = 0 ] && section ls -ld /data/user_de/0/com.google.android.as* \
+			/data/user/0/com.google.android.as*
+		for d in /data/user/0/com.google.android.as-pcc /data/user/0/com.google.android.as; do
+			[ -d "$d" ] && section du -k -d 3 "$d"
+		done
 		;;
 	esac
 }
