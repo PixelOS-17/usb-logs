@@ -113,6 +113,12 @@ dump() {
 	done
 }
 
+dump_systemui() {
+	dumpsys activity service com.android.systemui/.SystemUIService \
+		ShadeTouchLog ShadeLog ShadeWindowLog QSLog SceneFramework FalsingManager \
+		> "$dir/systemui-dump.txt" 2>&1
+}
+
 collect_crashes() {
 	mkdir -p "$dir/tombstones"
 	cp /data/tombstones/tombstone_?? "$dir/tombstones/" 2>> "$dir/errors.txt"
@@ -191,7 +197,7 @@ scenario_state() {
 		dump SurfaceFlinger display input fingerprint face biometric
 		;;
 	lag)
-		dump gfxinfo
+		dump gfxinfo SurfaceFlinger input
 		# The reset makes the SystemUI numbers taken at stop cover only the capture.
 		dumpsys gfxinfo com.android.systemui framestats reset > "$out-gfxinfo-systemui.txt" 2>&1
 		;;
@@ -233,7 +239,11 @@ scenario_files() {
 	battery)
 		dumpsys batterystats > "$dir/batterystats.txt" 2>&1
 		;;
+	display)
+		dump_systemui
+		;;
 	lag)
+		dump_systemui
 		save_trace
 		;;
 	captions)
