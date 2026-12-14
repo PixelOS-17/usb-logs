@@ -126,6 +126,16 @@ collect_crashes() {
 	dumpsys dropbox --print > "$dir/dropbox.txt" 2>&1
 }
 
+# The framework shows only cameras 0 and 1 to apps missing from vendor.camera.aux.packagelist.
+# A root module can replace the value the build ships, so this records both values, the installed
+# modules, and the files under /data/adb that mention the list.
+camera_list() {
+	section getprop vendor.camera.aux.packagelist
+	section grep camera.aux /vendor/build.prop
+	section ls /data/adb/modules/*
+	section grep -rIsF camera.aux /data/adb
+}
+
 # perfetto may only write its output under /data/misc/perfetto-traces.
 trace_file() {
 	echo "/data/misc/perfetto-traces/pixelos-logs-${dir##*/}.pftrace"
@@ -230,8 +240,13 @@ scenario_state() {
 # Files that only exist once the problem has happened: written at stop and by collect.
 scenario_files() {
 	case $scenario in
-	reboot|crash|camera)
+	reboot|crash)
 		collect_crashes
+		;;
+	camera)
+		collect_crashes
+		# Only root can read /data/adb and /vendor/build.prop.
+		[ "$(id -u)" = 0 ] && camera_list > "$dir/camera-list.txt"
 		;;
 	audio)
 		cp -r /data/misc/bluetooth/logs "$dir/bluetooth-logs" 2>> "$dir/errors.txt"
