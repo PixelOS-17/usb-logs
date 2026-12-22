@@ -11,7 +11,7 @@ last=$base/last
 tag=PixelOSLogs
 
 # The ids must match MainActivity.SCENARIOS.
-scenarios="reboot crash usb camera audio network battery display lag captions other"
+scenarios="reboot crash usb camera audio network battery display video lag captions other"
 
 show_files() {
 	for f in "$@"; do
@@ -89,6 +89,24 @@ poll_stacks() {
 		for pid in $(pidof "$app"); do
 			kill -QUIT "$pid"
 		done
+	done
+}
+
+# Saves the compositor state every 5 seconds, because a video that freezes is no longer on screen
+# when the tester comes back to tap Stop. Keeps the last two minutes.
+poll_surfaceflinger() {
+	mkdir -p "$dir/surfaceflinger"
+	drm=/sys/kernel/debug/dri/0/state
+	n=0
+	while :; do
+		sleep 5
+		{
+			section date
+			section cat /proc/uptime
+			section dumpsys SurfaceFlinger
+			[ -r "$drm" ] && section cat "$drm"
+		} > "$dir/surfaceflinger/$((n % 24)).txt"
+		n=$((n + 1))
 	done
 }
 
@@ -190,6 +208,7 @@ scenario_state() {
 		;;
 	audio)
 		filtered 'audio|bluetooth' lshal
+		section cat /proc/asound/cards /proc/asound/card*/stream*
 		dump bluetooth_manager audio media.audio_flinger media.audio_policy
 		;;
 	network)
@@ -205,6 +224,9 @@ scenario_state() {
 		;;
 	display)
 		dump SurfaceFlinger display input fingerprint face biometric
+		;;
+	video)
+		dump SurfaceFlinger display media.resource_manager media.audio_flinger
 		;;
 	lag)
 		dump gfxinfo SurfaceFlinger input
@@ -257,6 +279,9 @@ scenario_files() {
 	display)
 		dump_systemui
 		;;
+	video)
+		dumpsys SurfaceFlinger --timestats -disable -dump > "$dir/timestats.txt" 2>&1
+		;;
 	lag)
 		dump_systemui
 		save_trace
@@ -275,6 +300,12 @@ scenario_poll() {
 		;;
 	reboot|battery)
 		poll battery_state 10 > "$dir/battery.txt" 2>&1 &
+		echo $! >> "$dir/pids"
+		;;
+	video)
+		# Counts the shown and dropped frames of each layer until stop.
+		dumpsys SurfaceFlinger --timestats -clear -enable
+		poll_surfaceflinger &
 		echo $! >> "$dir/pids"
 		;;
 	lag)

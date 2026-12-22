@@ -76,10 +76,11 @@ public final class MainActivity extends Activity {
         new Scenario("camera", "Camera",
                 "Open the camera and repeat what fails. If it freezes, leave it on screen for 30"
                 + " seconds. Write which camera app, mode and lens you used."),
-        new Scenario("audio", "Bluetooth or sound",
+        new Scenario("audio", "Bluetooth, USB DAC or sound",
                 "For Bluetooth, first set Developer options > Enable Bluetooth HCI snoop log to"
                 + " Enabled and turn Bluetooth off and on. Then repeat the problem: pairing, music,"
-                + " calls, microphone or speaker."),
+                + " calls, microphone or speaker. For a USB DAC or headset, plug it in after you tap"
+                + " Start and leave it in until you tap Stop."),
         new Scenario("network", "Wi-Fi, mobile data, calls or SMS",
                 "Repeat the problem: connect to the network, make the call or send the message."
                 + " Write which SIM slot and carrier you use."),
@@ -89,6 +90,11 @@ public final class MainActivity extends Activity {
         new Scenario("display", "Screen, touch, fingerprint or face unlock",
                 "Repeat the problem: lock and unlock, touch the part of the screen that fails, or"
                 + " use the fingerprint sensor or face unlock."),
+        new Scenario("video", "Video playback",
+                "Tap Start, then play the video until it fails. If the picture freezes, leave it on"
+                + " screen for 20 seconds, then come back and tap Stop within a minute, because only"
+                + " the last two minutes are kept. Write the app, the resolution, and the time it"
+                + " froze. Needs Root or Shizuku."),
         new Scenario("lag", "Lag or stutter",
                 "Tap Start, then repeat what lags for about 20 seconds, for example pull Quick"
                 + " Settings open and closed. Come back and tap Stop right away, because the trace"
