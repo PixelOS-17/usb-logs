@@ -3,9 +3,15 @@ package net.pixelos.usblogs;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.IntentSender;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.res.TypedArray;
 import android.database.Cursor;
@@ -17,6 +23,7 @@ import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.text.InputType;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.MimeTypeMap;
@@ -63,6 +70,8 @@ public final class MainActivity extends Activity {
             + " the reports. It gets your description, your screenshots and parts of the logs, with"
             + " the phone numbers, email addresses and network names we can detect removed. Leave"
             + " out screenshots that show anything private.";
+
+    private static final String ACTION_INSTALL_RESULT = "net.pixelos.usblogs.INSTALL_RESULT";
 
     private static final int PICK_SCREENSHOTS = 1;
     private static final int MAX_SCREENSHOTS = 5;
@@ -147,6 +156,14 @@ public final class MainActivity extends Activity {
     /** The last Capture.status(), empty when unknown. */
     private Map<String, String> state = Collections.emptyMap();
     private int pending;
+    /** The release to install, or null when none is known. */
+    private volatile Updater.Release update;
+    private final BroadcastReceiver installResult = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            onInstallResult(intent);
+        }
+    };
     /** Kept in a field because SharedPreferences holds listeners weakly. */
     private final SharedPreferences.OnSharedPreferenceChangeListener uploadListener =
             (changed, key) -> runOnUiThread(this::updateControls);
@@ -170,6 +187,7 @@ public final class MainActivity extends Activity {
     private Button send;
     private Button again;
     private Button testerCode;
+    private Button updates;
     private TextView uploadState;
     private TextView status;
 
@@ -280,6 +298,21 @@ public final class MainActivity extends Activity {
         });
         uploadState = new TextView(this);
         testerCode = secondaryButton("", v -> askTesterCode());
+        updates = secondaryButton("", v -> {
+            Updater.Release release = update;
+            if (release == null) {
+                perform("Checking for updates", () -> {
+                    update = Updater.check(this);
+                    return update == null ? "This is the latest version."
+                            : "Version " + update.version + " is available.";
+                });
+            } else {
+                perform("Downloading version " + release.version, () -> {
+                    Updater.install(this, release, installReceiver());
+                    return "";
+                });
+            }
+        });
         again = secondaryButton("Share last logs", v -> {
             File[] archives = Archives.list(this);
             if (archives.length > 0) {
@@ -315,14 +348,18 @@ public final class MainActivity extends Activity {
         content.addView(uploadState);
         content.addView(status);
         content.addView(testerCode);
+        content.addView(updates);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);
         scroll.addView(content);
         setContentView(scroll);
 
+        registerReceiver(installResult, new IntentFilter(ACTION_INSTALL_RESULT),
+                RECEIVER_NOT_EXPORTED);
         if (savedInstanceState == null) {
             addSharedBugreport(getIntent());
+            findUpdate();
         }
     }
 
@@ -350,6 +387,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        unregisterReceiver(installResult);
         worker.shutdown();
     }
 
@@ -516,6 +554,36 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Looks for an update on its own thread, so a slow network does not hold up a capture. */
+    private void findUpdate() {
+        new Thread(() -> {
+            try {
+                update = Updater.check(this);
+                runOnUiThread(this::updateControls);
+            } catch (IOException e) {
+                // The tester did not ask for this check. The button reports errors.
+                Log.w("PixelOSLogs", "Cannot check for updates", e);
+            }
+        }, "update-check").start();
+    }
+
+    private IntentSender installReceiver() {
+        Intent result = new Intent(ACTION_INSTALL_RESULT).setPackage(getPackageName());
+        return PendingIntent.getBroadcast(this, 0, result,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE).getIntentSender();
+    }
+
+    private void onInstallResult(Intent result) {
+        int code = result.getIntExtra(PackageInstaller.EXTRA_STATUS,
+                PackageInstaller.STATUS_FAILURE);
+        if (code == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            startActivity(result.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class));
+        } else if (code != PackageInstaller.STATUS_SUCCESS) {
+            status.setText("The update was not installed: "
+                    + result.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+        }
+    }
+
     private void askTesterCode() {
         EditText code = new EditText(this);
         code.setHint("pxr_...");
@@ -631,6 +699,10 @@ public final class MainActivity extends Activity {
         intro.setText(INTRO + (uploads ? UPLOAD_PRIVACY : SHARE_PRIVACY));
         stop.setText(uploads ? "Stop" : "Stop and share");
         collect.setText(uploads ? "Collect now" : "Collect now and share");
+        // Installing an update ends a capture that runs inside this app.
+        show(updates, !active);
+        updates.setText(update == null ? "Check for updates"
+                : "Update to version " + update.version);
         testerCode.setText(uploads ? "Tester code: " + prefs.getString(Reports.TESTER, "")
                 : "I have a tester code");
         int screenshots = Archives.screenshots(this).length;
@@ -649,7 +721,7 @@ public final class MainActivity extends Activity {
         start.setEnabled(!busy && idle && chosen);
         collect.setEnabled(!busy && idle && chosen);
         for (Button button : new Button[] {allow, takeBugreport, mark, stop, again, send,
-                addScreenshots, removeScreenshots, testerCode}) {
+                addScreenshots, removeScreenshots, testerCode, updates}) {
             button.setEnabled(!busy);
         }
     }
