@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="8dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:lineSpacingMultiplier="1.15"
+            android:text="Paste the code a PixelOS developer gave you to send reports from this app."
+            android:textAppearance="@style/Text"
+            android:textColor="@color/on_surface_variant" />
+
+        <EditText
+            android:id="@+id/code"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/box"
+            android:backgroundTint="@color/surface"
+            android:hint="pxr_..."
+            android:inputType="textNoSuggestions"
+            android:minHeight="56dp"
+            android:paddingHorizontal="16dp"
+            android:textAppearance="@style/Text"
+            android:textColorHint="@color/on_surface_variant" />
+
+        <TextView
+            android:id="@+id/code_state"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="8dp"
+            android:accessibilityLiveRegion="polite"
+            android:textAppearance="@style/Text.Small"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/code_privacy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:lineSpacingMultiplier="1.15"
+            android:textAppearance="@style/Text.Small" />
+    </LinearLayout>
+</ScrollView>

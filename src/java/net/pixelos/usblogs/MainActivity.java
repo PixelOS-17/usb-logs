@@ -23,7 +23,6 @@ import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
-import android.text.InputType;
 import android.util.Log;
 import android.util.Size;
 import android.view.MenuItem;
@@ -70,11 +69,11 @@ public final class MainActivity extends Activity {
             "Only send them to the developer who asked for them.";
 
     private static final String UPLOAD_PRIVACY =
-            "Send to PixelOS uploads your logs, description and screenshots to the PixelOS"
-            + " developers. The files are deleted after about 30 days. An outside AI service sorts"
-            + " the reports. It gets your description, your screenshots and parts of the logs, with"
-            + " the phone numbers, email addresses and network names we can detect removed. Leave"
-            + " out screenshots that show anything private.";
+            "Reports contain your logs, description and screenshots. They go to the PixelOS"
+            + " developers and are deleted after about 30 days.\n\n"
+            + "An outside AI service sorts them. It gets your description, screenshots and parts of"
+            + " the logs, without the phone numbers, email addresses and network names we can"
+            + " detect. Leave out screenshots that show anything private.";
 
     private static final String ACTION_INSTALL_RESULT = "net.pixelos.usblogs.INSTALL_RESULT";
 
@@ -365,10 +364,8 @@ public final class MainActivity extends Activity {
                 return update == null ? "This is the latest version." : "";
             });
         } else {
-            new AlertDialog.Builder(this)
-                    .setTitle("Privacy")
-                    .setMessage(LOG_CONTENTS
-                            + (Reports.enabled(this) ? UPLOAD_PRIVACY : SHARE_PRIVACY))
+            textDialog("Privacy", LOG_CONTENTS + "\n\n"
+                    + (Reports.enabled(this) ? UPLOAD_PRIVACY : SHARE_PRIVACY))
                     .setPositiveButton("Close", null)
                     .show();
         }
@@ -599,27 +596,77 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** A dialog whose text keeps the same distance to the title as in the other dialogs. */
+    private AlertDialog.Builder textDialog(String title, String text) {
+        View view = getLayoutInflater().inflate(R.layout.dialog_text, null);
+        ((TextView) view.findViewById(R.id.text)).setText(text);
+        return new AlertDialog.Builder(this).setTitle(title).setView(view);
+    }
+
     private void askTesterCode() {
-        EditText code = new EditText(this);
-        code.setHint("pxr_...");
-        code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
-                .setTitle("Tester code")
-                .setMessage("Paste the code a PixelOS developer gave you. Without a code you can"
-                        + " still share logs yourself.\n\n" + LOG_CONTENTS + UPLOAD_PRIVACY)
-                .setView(code)
-                .setPositiveButton("Save", (d, which) -> {
-                    String text = code.getText().toString().trim();
-                    if (!text.isEmpty()) {
-                        askForNotifications();
-                        perform("Checking the code", () -> Reports.saveCode(this, text));
-                    }
-                })
-                .setNegativeButton("Cancel", null);
         if (Reports.enabled(this)) {
-            dialog.setNeutralButton("Remove code", (d, which) -> Reports.removeCode(this));
+            textDialog("Tester code", "This app sends reports as "
+                    + prefs.getString(Reports.TESTER, "") + ".\n\n" + UPLOAD_PRIVACY)
+                    .setPositiveButton("Close", null)
+                    .setNegativeButton("Remove code", (d, which) -> Reports.removeCode(this))
+                    .show();
+            return;
         }
-        dialog.show();
+        View view = getLayoutInflater().inflate(R.layout.tester_code, null);
+        ((TextView) view.findViewById(R.id.code_privacy)).setText(UPLOAD_PRIVACY);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Tester code")
+                .setView(view)
+                .setPositiveButton("Save", null)
+                .setNegativeButton("Cancel", null)
+                .show();
+        // Set here because a listener given to the builder closes the dialog before the check.
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
+                v -> saveTesterCode(dialog));
+    }
+
+    private void saveTesterCode(AlertDialog dialog) {
+        EditText code = dialog.findViewById(R.id.code);
+        TextView codeState = dialog.findViewById(R.id.code_state);
+        Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        String text = code.getText().toString().trim();
+        show(codeState, true);
+        if (text.isEmpty()) {
+            codeState.setTextColor(getColor(R.color.error));
+            codeState.setText("Paste a code first.");
+            return;
+        }
+        codeState.setTextColor(getColor(R.color.on_surface_variant));
+        codeState.setText("Checking the code...");
+        code.setEnabled(false);
+        save.setEnabled(false);
+        worker.execute(() -> {
+            String message;
+            boolean accepted = false;
+            try {
+                message = Reports.saveCode(this, text);
+                accepted = true;
+            } catch (IOException e) {
+                message = reason(e);
+            }
+            String result = message;
+            boolean close = accepted;
+            runOnUiThread(() -> {
+                if (isDestroyed()) {
+                    return;
+                }
+                if (close) {
+                    dialog.dismiss();
+                    showStatus(result);
+                    askForNotifications();
+                    return;
+                }
+                codeState.setTextColor(getColor(R.color.error));
+                codeState.setText(result);
+                code.setEnabled(true);
+                save.setEnabled(true);
+            });
+        });
     }
 
     private void askForNotifications() {
@@ -632,19 +679,19 @@ public final class MainActivity extends Activity {
     private void openBugreport() {
         boolean enabled = Settings.Global.getInt(getContentResolver(),
                 Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0;
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("Take a bug report");
         if (enabled) {
-            dialog.setMessage("In Developer options, tap Bug report, then Full report. When the"
-                            + " notification says it is ready, tap it and pick PixelOS Logs.")
+            textDialog("Take a bug report", "In Developer options, tap Bug report, then Full report."
+                    + " When the notification says it is ready, tap it and pick PixelOS Logs.")
                     .setPositiveButton("Open Developer options", (d, which) -> startActivity(
                             new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)))
-                    .setNegativeButton("Cancel", null);
+                    .setNegativeButton("Cancel", null)
+                    .show();
         } else {
-            dialog.setMessage("Turn on Developer options first: open Settings > About phone and tap"
-                            + " Build number seven times. Then tap Take a bug report again.")
-                    .setPositiveButton("Close", null);
+            textDialog("Take a bug report", "Turn on Developer options first: open Settings > About"
+                    + " phone and tap Build number seven times. Then tap Take a bug report again.")
+                    .setPositiveButton("Close", null)
+                    .show();
         }
-        dialog.show();
     }
 
     private void refresh() {

@@ -5,6 +5,7 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/surface</item>
         <item name="android:colorAccent">@color/primary</item>
+        <item name="android:alertDialogTheme">@style/DialogTheme</item>
     </style>
 
     <style name="Text" parent="@android:style/TextAppearance.DeviceDefault">

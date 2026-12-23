@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="DialogTheme" parent="@android:style/Theme.DeviceDefault.Dialog.Alert">
+        <item name="android:colorAccent">@color/primary</item>
+        <item name="android:buttonBarButtonStyle">@style/Button.Text</item>
+    </style>
+</resources>
