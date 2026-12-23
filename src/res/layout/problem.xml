@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+    <include layout="@layout/toolbar" />
+
+    <ScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="@dimen/side"
+            android:paddingBottom="24dp"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:accessibilityHeading="true"
+                android:textAppearance="@style/Text.Display" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:layout_marginTop="28dp"
+                android:layout_marginBottom="12dp"
+                android:accessibilityHeading="true"
+                android:text="@string/steps_title"
+                android:textAppearance="@style/Text.Heading" />
+
+            <LinearLayout
+                android:id="@+id/steps"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/note"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:lineSpacingMultiplier="1.1"
+                android:textAppearance="@style/Text.Body" />
+
+            <LinearLayout
+                android:id="@+id/options"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:divider="@drawable/gap"
+                android:orientation="vertical"
+                android:showDividers="middle">
+                <include
+                    android:id="@+id/access"
+                    layout="@layout/row" />
+
+                <include
+                    android:id="@+id/bugreport"
+                    layout="@layout/row" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/needs_shell"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:layout_marginTop="12dp"
+                android:text="@string/access_needed"
+                android:textAppearance="@style/Text.Small"
+                android:textColor="@color/error" />
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="@dimen/side"
+        android:paddingTop="12dp"
+        android:paddingBottom="16dp"
+        android:orientation="vertical">
+        <include layout="@layout/status" />
+
+        <Button
+            android:id="@+id/start"
+            style="@style/Button.Filled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/start" />
+
+        <Button
+            android:id="@+id/collect"
+            style="@style/Button.Tonal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/collect" />
+    </LinearLayout>
+</LinearLayout>

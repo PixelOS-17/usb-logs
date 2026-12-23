@@ -6,6 +6,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.app.TaskStackBuilder;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -200,19 +201,20 @@ public final class Recorder extends Service {
     }
 
     private Notification notification() {
-        PendingIntent open = PendingIntent.getActivity(this, 0,
-                new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent open = TaskStackBuilder.create(this)
+                .addNextIntentWithParentStack(new Intent(this, CaptureActivity.class))
+                .getPendingIntent(0, PendingIntent.FLAG_IMMUTABLE);
         PendingIntent mark = PendingIntent.getForegroundService(this, 1,
                 new Intent(this, Recorder.class).setAction(ACTION_MARK),
                 PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+                .setSmallIcon(R.drawable.ic_mark)
                 .setContentTitle("Capturing logs")
                 .setContentText("Tap Mark when the problem happens.")
                 .setOngoing(true)
                 .setContentIntent(open)
                 .addAction(new Notification.Action.Builder(
-                        Icon.createWithResource(this, android.R.drawable.ic_menu_edit), "Mark", mark)
+                        Icon.createWithResource(this, R.drawable.ic_mark), "Mark", mark)
                         .build())
                 .build();
     }

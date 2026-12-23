@@ -20,6 +20,8 @@ import java.util.function.Consumer;
  * FIRST_CALL_TRANSACTION plus the ids in Shizuku-API's moe/shizuku/server/*.aidl.
  */
 final class Shizuku {
+    static final String PACKAGE = "moe.shizuku.privileged.api";
+
     private static final String TAG = "PixelOSLogs";
     private static final String SERVICE = "moe.shizuku.server.IShizukuService";
     private static final String APPLICATION = "moe.shizuku.server.IShizukuApplication";

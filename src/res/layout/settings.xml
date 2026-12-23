@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+    <include layout="@layout/toolbar" />
+
+    <ScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="@dimen/side"
+            android:paddingBottom="24dp"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:accessibilityHeading="true"
+                android:text="@string/settings"
+                android:textAppearance="@style/Text.Display" />
+
+            <LinearLayout
+                android:id="@+id/options"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:divider="@drawable/gap"
+                android:orientation="vertical"
+                android:showDividers="middle">
+                <include
+                    android:id="@+id/access"
+                    layout="@layout/row" />
+
+                <include
+                    android:id="@+id/tester_code"
+                    layout="@layout/row" />
+
+                <include
+                    android:id="@+id/updates"
+                    layout="@layout/row" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/privacy_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:layout_marginTop="28dp"
+                android:layout_marginBottom="12dp"
+                android:accessibilityHeading="true"
+                android:text="@string/privacy_title"
+                android:textAppearance="@style/Text.Heading" />
+
+            <LinearLayout
+                android:id="@+id/privacy"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:divider="@drawable/gap"
+                android:orientation="vertical"
+                android:showDividers="middle">
+                <include
+                    android:id="@+id/privacy_people"
+                    layout="@layout/row" />
+
+                <include
+                    android:id="@+id/privacy_ai"
+                    layout="@layout/row" />
+
+                <include
+                    android:id="@+id/privacy_delete"
+                    layout="@layout/row" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="@dimen/side"
+        android:orientation="vertical">
+        <include layout="@layout/status" />
+    </LinearLayout>
+</LinearLayout>

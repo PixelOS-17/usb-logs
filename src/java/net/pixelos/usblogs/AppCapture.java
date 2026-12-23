@@ -84,7 +84,7 @@ final class AppCapture implements Capture {
     @Override
     public String start(String scenario) throws IOException {
         if (current(context) != null) {
-            throw new IOException("Already capturing. Tap Stop first.");
+            throw new IOException("Already capturing. Stop it first.");
         }
         File session = newSession(scenario);
         write(new File(session, "start.txt"), DeviceState.snapshot(context));

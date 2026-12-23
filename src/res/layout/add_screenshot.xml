@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ImageButton
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="84dp"
+    android:layout_height="120dp"
+    android:background="@drawable/add_tile"
+    android:contentDescription="@string/add_screenshots"
+    android:src="@drawable/ic_add_photo"
+    android:tint="@color/on_secondary_container" />

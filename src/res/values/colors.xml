@@ -12,4 +12,5 @@
     <color name="secondary_container">@android:color/system_secondary_container_light</color>
     <color name="on_secondary_container">@android:color/system_on_secondary_container_light</color>
     <color name="error">@android:color/system_error_light</color>
+    <color name="launcher_background">#3b5ba9</color>
 </resources>

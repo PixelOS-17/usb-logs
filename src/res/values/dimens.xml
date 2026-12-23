@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="side">20dp</dimen>
-    <dimen name="thumbnail">56dp</dimen>
+    <dimen name="side">16dp</dimen>
+    <dimen name="timer_height">112dp</dimen>
+    <dimen name="mark_height">240dp</dimen>
 </resources>

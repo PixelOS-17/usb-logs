@@ -38,11 +38,21 @@ public final class UploadJob extends JobService {
                 .setEstimatedNetworkBytes(0, archive.length())
                 .setExtras(extras)
                 .build();
+        // Written first, so it cannot replace what a job that ends at once has to say.
+        Reports.prefs(context).edit().remove(Reports.UPLOAD_STATE)
+                .putString(Reports.UPLOAD_ARCHIVE, archive.getName())
+                .putInt(Reports.UPLOAD_PERCENT, 0).apply();
         if (context.getSystemService(JobScheduler.class).schedule(job)
                 != JobScheduler.RESULT_SUCCESS) {
             throw new IOException("Android did not accept the upload. Try again.");
         }
-        setState(context, "Waiting to send " + archive.getName() + ".");
+    }
+
+    /** The name of the archive that is being sent or waits for its next try, or null. */
+    static String current(Context context) {
+        JobInfo job = context.getSystemService(JobScheduler.class).getPendingJob(JOB_ID);
+        return job != null && Reports.prefs(context).contains(Reports.UPLOAD_PERCENT)
+                ? job.getExtras().getString(ARCHIVE) : null;
     }
 
     @Override
@@ -70,23 +80,23 @@ public final class UploadJob extends JobService {
     private void run(JobParameters params) {
         String name = params.getExtras().getString(ARCHIVE);
         boolean retry = false;
-        String state;
+        SharedPreferences.Editor prefs = Reports.prefs(this).edit();
         try {
             send(params, new File(Archives.dir(this), name));
-            Reports.prefs(this).edit().putString(Reports.SENT, name).apply();
-            state = "Sent " + name + " to PixelOS. Thank you!";
+            Reports.setSent(this, name);
         } catch (Reports.RefusedException e) {
-            state = "Not sent: " + e.getMessage();
+            prefs.remove(Reports.UPLOAD_PERCENT).putString(Reports.UPLOAD_STATE, e.getMessage())
+                    .apply();
         } catch (IOException e) {
+            prefs.putInt(Reports.UPLOAD_PERCENT, 0).putString(Reports.UPLOAD_STATE, stopped
+                    ? "Sending was interrupted and will be tried again."
+                    : "Sending failed and will be tried again. " + e.getMessage()).apply();
             if (stopped) {
-                setState(this, "Sending " + name + " was interrupted and will be tried again.");
                 return;
             }
             retry = true;
-            state = "Sending " + name + " failed and will be tried again: " + e.getMessage();
         }
         jobFinished(params, retry);
-        setState(this, state);
     }
 
     private void send(JobParameters params, File archive) throws IOException {
@@ -127,18 +137,14 @@ public final class UploadJob extends JobService {
         if (stopped) {
             return;
         }
+        Reports.prefs(this).edit().putInt(Reports.UPLOAD_PERCENT, percent).apply();
         Notification notification = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.stat_sys_upload)
+                .setSmallIcon(R.drawable.ic_upload)
                 .setContentTitle("Sending the report to PixelOS")
                 .setProgress(100, percent, false)
                 .setOnlyAlertOnce(true)
                 .build();
         setNotification(params, NOTIFICATION_ID, notification,
                 JobService.JOB_END_NOTIFICATION_POLICY_REMOVE);
-    }
-
-    private static void setState(Context context, String state) {
-        SharedPreferences prefs = Reports.prefs(context);
-        prefs.edit().putString(Reports.UPLOAD_STATE, state).apply();
     }
 }

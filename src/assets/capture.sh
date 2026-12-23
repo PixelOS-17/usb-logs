@@ -10,7 +10,7 @@ current=$base/current
 last=$base/last
 tag=PixelOSLogs
 
-# The ids must match MainActivity.SCENARIOS.
+# The ids must match Problem.java.
 scenarios="reboot crash usb camera audio network battery display video lag captions other"
 
 show_files() {
@@ -412,7 +412,7 @@ same_boot() {
 cmd_start() {
 	if [ -f "$current" ]; then
 		read -r session < "$current"
-		echo "Already capturing ($session). Tap Stop first."
+		echo "Already capturing ($session). Stop it first."
 		return 1
 	fi
 	new_session "$1" || return 1

@@ -1,54 +1,137 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+    <include layout="@layout/toolbar" />
+
+    <ScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="@dimen/side"
+            android:paddingBottom="24dp"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:accessibilityHeading="true"
+                android:text="@string/tester_code"
+                android:textAppearance="@style/Text.Display" />
+
+            <TextView
+                android:id="@+id/intro"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:layout_marginTop="8dp"
+                android:lineSpacingMultiplier="1.1"
+                android:textAppearance="@style/Text.Body" />
+
+            <LinearLayout
+                android:id="@+id/field"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/field"
+                android:gravity="center_vertical"
+                android:paddingStart="20dp"
+                android:paddingEnd="8dp">
+                <EditText
+                    android:id="@+id/code"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:contentDescription="@string/tester_code"
+                    android:hint="pxr_…"
+                    android:imeOptions="actionDone|flagNoPersonalizedLearning"
+                    android:inputType="textNoSuggestions|textVisiblePassword"
+                    android:minHeight="64dp"
+                    android:textAppearance="@style/Text"
+                    android:textColorHint="@color/on_surface_variant" />
+
+                <Button
+                    android:id="@+id/paste"
+                    style="@style/Button.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/paste" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="8dp"
+                android:accessibilityLiveRegion="polite"
+                android:textAppearance="@style/Text.Small"
+                android:textColor="@color/error" />
+
+            <TextView
+                android:id="@+id/privacy_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:layout_marginTop="28dp"
+                android:layout_marginBottom="12dp"
+                android:accessibilityHeading="true"
+                android:text="@string/privacy_title"
+                android:textAppearance="@style/Text.Heading" />
+
+            <LinearLayout
+                android:id="@+id/privacy"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:divider="@drawable/gap"
+                android:orientation="vertical"
+                android:showDividers="middle">
+                <include
+                    android:id="@+id/privacy_people"
+                    layout="@layout/row" />
+
+                <include
+                    android:id="@+id/privacy_ai"
+                    layout="@layout/row" />
+
+                <include
+                    android:id="@+id/privacy_delete"
+                    layout="@layout/row" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="16dp"
-        android:paddingBottom="8dp">
+        android:paddingHorizontal="@dimen/side"
+        android:paddingTop="12dp"
+        android:paddingBottom="16dp"
+        android:orientation="vertical">
+        <include layout="@layout/status" />
 
-        <TextView
+        <Button
+            android:id="@+id/save"
+            style="@style/Button.Filled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:lineSpacingMultiplier="1.15"
-            android:text="Paste the code a PixelOS developer gave you to send reports from this app."
-            android:textAppearance="@style/Text"
-            android:textColor="@color/on_surface_variant" />
+            android:text="@string/save" />
 
-        <EditText
-            android:id="@+id/code"
+        <Button
+            android:id="@+id/remove"
+            style="@style/Button.Tonal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/box"
-            android:backgroundTint="@color/surface"
-            android:hint="pxr_..."
-            android:inputType="textNoSuggestions"
-            android:minHeight="56dp"
-            android:paddingHorizontal="16dp"
-            android:textAppearance="@style/Text"
-            android:textColorHint="@color/on_surface_variant" />
-
-        <TextView
-            android:id="@+id/code_state"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="8dp"
-            android:accessibilityLiveRegion="polite"
-            android:textAppearance="@style/Text.Small"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/code_privacy"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:lineSpacingMultiplier="1.15"
-            android:textAppearance="@style/Text.Small" />
+            android:text="@string/remove_code" />
     </LinearLayout>
-</ScrollView>
+</LinearLayout>

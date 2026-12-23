@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="problem_reboot">Reboot, freeze or boot problem</string>
+    <string name="prompt_reboot">What were you doing when it happened? Did it come back by itself?</string>
+    <string name="note_reboot">If it already rebooted, use It already happened as soon as it boots.</string>
+    <string-array name="steps_reboot">
+        <item>Start the capture and use the phone as usual.</item>
+        <item>When it reboots or freezes, wait until it is back on.</item>
+        <item>Open this app and tap Pack the logs.</item>
+    </string-array>
+
+    <string name="problem_crash">App crash or not responding</string>
+    <string name="prompt_crash">Which app was it, and what did you do before it crashed?</string>
+    <string-array name="steps_crash">
+        <item>Start the capture and open the app.</item>
+        <item>Repeat what makes it crash or freeze.</item>
+        <item>Come back here and stop the capture.</item>
+    </string-array>
+
+    <string name="problem_usb">USB, Android Auto, file transfer</string>
+    <string name="prompt_usb">What did you connect, and what failed?</string>
+    <string-array name="steps_usb">
+        <item>Start the capture and connect the cable.</item>
+        <item>Open Android Auto or start the file transfer, and wait until it fails.</item>
+        <item>Leave the cable in for another 30 seconds, then stop the capture.</item>
+    </string-array>
+
+    <string name="problem_camera">Camera</string>
+    <string name="prompt_camera">Which camera app, mode and lens did you use, and what went wrong?</string>
+    <string-array name="steps_camera">
+        <item>Start the capture and open the camera.</item>
+        <item>Repeat what fails. If it freezes, leave it on screen for 30 seconds.</item>
+        <item>Come back here and stop the capture.</item>
+    </string-array>
+
+    <string name="problem_audio">Bluetooth, USB DAC or sound</string>
+    <string name="prompt_audio">Which headphones, speaker or DAC is it, and what went wrong?</string>
+    <string-array name="steps_audio">
+        <item>For Bluetooth, set Enable Bluetooth HCI snoop log to Enabled in Developer options, then turn Bluetooth off and on.</item>
+        <item>Start the capture. For a USB DAC or headset, plug it in now.</item>
+        <item>Repeat the problem: pairing, music, calls, microphone or speaker.</item>
+        <item>Stop the capture before you unplug anything.</item>
+    </string-array>
+
+    <string name="problem_network">Wi-Fi, mobile data, calls or SMS</string>
+    <string name="prompt_network">What failed? For mobile problems, which SIM slot and carrier?</string>
+    <string-array name="steps_network">
+        <item>Start the capture.</item>
+        <item>Connect to the network, make the call or send the message that fails.</item>
+        <item>Come back here and stop the capture.</item>
+    </string-array>
+
+    <string name="problem_battery">Battery, charging or heat</string>
+    <string name="prompt_battery">How fast did it drain, charge or heat up, and what was running?</string>
+    <string-array name="steps_battery">
+        <item>Start the capture and use the phone normally for at least an hour.</item>
+        <item>If charging is the problem, plug in the charger instead.</item>
+        <item>Come back here and stop the capture.</item>
+    </string-array>
+
+    <string name="problem_display">Screen, touch or unlocking</string>
+    <string name="prompt_display">What failed, and on which part of the screen?</string>
+    <string-array name="steps_display">
+        <item>Start the capture.</item>
+        <item>Repeat the problem: lock and unlock, touch the part that fails, or use the fingerprint sensor or face unlock.</item>
+        <item>Come back here and stop the capture.</item>
+    </string-array>
+
+    <string name="problem_video">Video playback</string>
+    <string name="prompt_video">Which app and resolution, and at what time did it freeze?</string>
+    <string-array name="steps_video">
+        <item>Start the capture and play the video until it fails.</item>
+        <item>If the picture freezes, leave it on screen for 20 seconds.</item>
+        <item>Stop the capture within a minute. Only the last two minutes are kept.</item>
+    </string-array>
+
+    <string name="problem_lag">Lag or stutter</string>
+    <string name="prompt_lag">What lagged, and does it happen every time?</string>
+    <string-array name="steps_lag">
+        <item>Start the capture.</item>
+        <item>Repeat what lags for about 20 seconds, for example pull Quick Settings open and closed.</item>
+        <item>Stop the capture right away. Only the most recent part is kept.</item>
+    </string-array>
+
+    <string name="problem_captions">Live Caption</string>
+    <string name="prompt_captions">What did Live Caption do, and when did it break?</string>
+    <string name="note_captions">If it breaks without a restart, stop the capture when it does. With Shizuku, start Shizuku again after the restart.</string>
+    <string-array name="steps_captions">
+        <item>Start the capture, restart the phone and unlock it.</item>
+        <item>Wait until the Live Caption button is back in the volume panel, or Live Caption asks you to update your software.</item>
+        <item>Open this app and stop the capture.</item>
+    </string-array>
+
+    <string name="problem_other">Something else</string>
+    <string name="prompt_other">What did you do, and what went wrong?</string>
+    <string-array name="steps_other">
+        <item>Start the capture.</item>
+        <item>Make the problem happen.</item>
+        <item>Come back here and stop the capture.</item>
+    </string-array>
+</resources>

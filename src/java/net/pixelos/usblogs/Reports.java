@@ -18,6 +18,9 @@ import java.nio.file.Files;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /** The PixelOS report server, and the tester code that allows uploads to it. */
@@ -32,10 +35,14 @@ final class Reports {
 
     static final String CODE = "tester_code";
     static final String TESTER = "tester_name";
-    /** What happened to the last upload, shown to the tester as it is. */
+    /** Why the last upload failed or waits, shown to the tester as it is. */
     static final String UPLOAD_STATE = "upload_state";
-    /** The name of the last archive the server accepted. */
-    static final String SENT = "sent_archive";
+    /** The name of the archive that UPLOAD_STATE is about. */
+    static final String UPLOAD_ARCHIVE = "upload_archive";
+    /** How much of the running upload is sent, or absent when it ended. */
+    static final String UPLOAD_PERCENT = "upload_percent";
+    /** The names of the archives the server accepted. */
+    private static final String SENT = "sent_archives";
 
     /** The server refused the request, so sending it again cannot help. */
     static final class RefusedException extends IOException {
@@ -93,6 +100,30 @@ final class Reports {
         } finally {
             connection.disconnect();
         }
+    }
+
+    static boolean sent(Context context, File archive) {
+        return prefs(context).getStringSet(SENT, Collections.emptySet())
+                .contains(archive.getName());
+    }
+
+    /** Why this archive is not sent yet, or null. */
+    static String uploadProblem(Context context, File archive) {
+        return archive.getName().equals(prefs(context).getString(UPLOAD_ARCHIVE, null))
+                ? prefs(context).getString(UPLOAD_STATE, null) : null;
+    }
+
+    /** Remembers an accepted archive and forgets those that are no longer on the phone. */
+    static void setSent(Context context, String name) {
+        Set<String> sent = new HashSet<>();
+        for (File archive : Archives.list(context)) {
+            if (sent(context, archive)) {
+                sent.add(archive.getName());
+            }
+        }
+        sent.add(name);
+        prefs(context).edit().putStringSet(SENT, sent).remove(UPLOAD_STATE)
+                .remove(UPLOAD_PERCENT).apply();
     }
 
     static void removeCode(Context context) {

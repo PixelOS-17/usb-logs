@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keeps the button for marking on screen without scrolling. -->
+    <dimen name="timer_height">52dp</dimen>
+    <dimen name="mark_height">128dp</dimen>
+</resources>
