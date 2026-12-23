@@ -459,6 +459,7 @@ public final class MainActivity extends Activity {
                     .put("model", Build.MODEL)
                     .put("build", Build.DISPLAY)
                     .put("fingerprint", Build.FINGERPRINT)
+                    .put("platform_certificate", Reports.platformCertificate(this))
                     .put("app_version", getPackageManager()
                             .getPackageInfo(getPackageName(), 0).versionName)
                     .toString(2);

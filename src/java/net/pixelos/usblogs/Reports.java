@@ -2,6 +2,8 @@ package net.pixelos.usblogs;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -22,6 +24,11 @@ import java.util.UUID;
 final class Reports {
     private static final String SERVER = "https://reports.ashds.dev/v1/";
     private static final int TIMEOUT_MS = 30_000;
+    /** SHA-256 of the PixelOS platform certificate. Its private key signs only official builds. */
+    private static final String PLATFORM_CERTIFICATE =
+            "088d6d64ea2486bff7a49536e9f3f04988d4d1dea408693de352fa85fdcf8ef0";
+    private static final String UNOFFICIAL = "This phone does not run an official PixelOS build,"
+            + " so it cannot send reports to PixelOS. You can still share logs yourself.";
 
     static final String CODE = "tester_code";
     static final String TESTER = "tester_name";
@@ -45,11 +52,35 @@ final class Reports {
     }
 
     static boolean enabled(Context context) {
-        return prefs(context).contains(CODE);
+        return prefs(context).contains(CODE) && officialBuild(context);
+    }
+
+    static boolean officialBuild(Context context) {
+        return PLATFORM_CERTIFICATE.equals(platformCertificate(context));
+    }
+
+    /** SHA-256 of the certificate that signed the system. */
+    static String platformCertificate(Context context) {
+        try {
+            Signature[] signers = context.getPackageManager()
+                    .getPackageInfo("android", PackageManager.GET_SIGNING_CERTIFICATES)
+                    .signingInfo.getApkContentsSigners();
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(signers[0].toByteArray());
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest) {
+                hex.append(String.format("%02x", b));
+            }
+            return hex.toString();
+        } catch (PackageManager.NameNotFoundException | NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Checks a tester code with the server, then keeps it. */
     static String saveCode(Context context, String code) throws IOException {
+        if (!officialBuild(context)) {
+            throw new RefusedException(UNOFFICIAL);
+        }
         HttpURLConnection connection = open("me", code);
         try {
             JSONObject tester = new JSONObject(response(connection));
@@ -73,6 +104,9 @@ final class Reports {
         String code = prefs(context).getString(CODE, null);
         if (code == null) {
             throw new RefusedException("The tester code was removed.");
+        }
+        if (!officialBuild(context)) {
+            throw new RefusedException(UNOFFICIAL);
         }
         HttpURLConnection connection = open("reports/" + id(archive), code);
         connection.setRequestMethod("PUT");
