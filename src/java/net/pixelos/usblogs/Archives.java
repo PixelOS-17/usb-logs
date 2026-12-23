@@ -5,6 +5,7 @@ import android.content.Context;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
@@ -14,7 +15,7 @@ import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-/** Packed logs waiting to be shared, and bug reports shared into the app. */
+/** Packed logs waiting to be shared, and the bug reports and screenshots that go with them. */
 final class Archives {
     private static final int KEEP = 5;
 
@@ -28,6 +29,11 @@ final class Archives {
     /** Bug reports shared to this app, added to the next archive. */
     static File pendingDir(Context context) {
         return new File(context.getFilesDir(), "bugreports");
+    }
+
+    /** Screenshots the tester picked, added to the next archive. */
+    static File screenshotsDir(Context context) {
+        return new File(context.getFilesDir(), "screenshots");
     }
 
     static File create(Context context, String scenario, String extension) throws IOException {
@@ -49,30 +55,45 @@ final class Archives {
         return newestFirst(pendingDir(context).listFiles());
     }
 
+    static File[] screenshots(Context context) {
+        return newestFirst(screenshotsDir(context).listFiles());
+    }
+
     static String type(File archive) {
         return archive.getName().endsWith(".zip") ? "application/zip" : "application/gzip";
     }
 
     /**
-     * Bundles any pending bug reports with a freshly packed archive, then drops old archives.
-     * Returns the file to share.
+     * Bundles a freshly packed archive with report.json and any pending bug reports and
+     * screenshots, then drops old archives. Without a tester code, an archive that has neither
+     * stays as it is. Returns the file to share.
      */
-    static File finish(Context context, File archive) throws IOException {
+    static File finish(Context context, File archive, String report) throws IOException {
         File[] reports = pending(context);
+        File[] screenshots = screenshots(context);
         File result = archive;
-        if (reports.length > 0) {
+        if (reports.length > 0 || screenshots.length > 0 || Reports.enabled(context)) {
             String name = archive.getName();
             result = new File(archive.getParentFile(),
-                    name.substring(0, name.indexOf('.')) + "-with-bugreport.zip");
+                    name.substring(0, name.indexOf('.')) + (reports.length > 0 ? "-with-bugreport.zip" : "-report.zip"));
             try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(result))) {
+                zip.putNextEntry(new ZipEntry("report.json"));
+                zip.write(report.getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
                 add(zip, archive, name);
-                for (File report : reports) {
-                    add(zip, report, report.getName());
+                for (File file : reports) {
+                    add(zip, file, file.getName());
+                }
+                for (File file : screenshots) {
+                    add(zip, file, "screenshots/" + file.getName());
                 }
             }
             Files.delete(archive.toPath());
-            for (File report : reports) {
-                Files.delete(report.toPath());
+            for (File file : reports) {
+                Files.delete(file.toPath());
+            }
+            for (File file : screenshots) {
+                Files.delete(file.toPath());
             }
         }
         File[] archives = list(context);

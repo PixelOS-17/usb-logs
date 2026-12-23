@@ -2,6 +2,8 @@ package net.pixelos.usblogs;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -9,12 +11,15 @@ import android.content.res.TypedArray;
 import android.database.Cursor;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.webkit.MimeTypeMap;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -23,6 +28,9 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
@@ -44,8 +52,20 @@ public final class MainActivity extends Activity {
             "Pick what went wrong, tap Start capture and make the problem happen. Then come back"
             + " and tap Stop and share. If the problem already happened, tap Collect now"
             + " instead. A capture keeps running when this app is closed.\n\n"
-            + "Logs can contain app names, network names and phone numbers. Only send them to"
-            + " the developer who asked for them.";
+            + "Logs can contain app names, network names and phone numbers. ";
+
+    private static final String SHARE_PRIVACY =
+            "Only send them to the developer who asked for them.";
+
+    private static final String UPLOAD_PRIVACY =
+            "Send to PixelOS uploads your logs, description and screenshots to the PixelOS"
+            + " developers. The files are deleted after about 30 days. An outside AI service sorts"
+            + " the reports. It gets your description, your screenshots and parts of the logs, with"
+            + " the phone numbers, email addresses and network names we can detect removed. Leave"
+            + " out screenshots that show anything private.";
+
+    private static final int PICK_SCREENSHOTS = 1;
+    private static final int MAX_SCREENSHOTS = 5;
 
     private static final String SHIZUKU_PACKAGE = "moe.shizuku.privileged.api";
 
@@ -127,6 +147,9 @@ public final class MainActivity extends Activity {
     /** The last Capture.status(), empty when unknown. */
     private Map<String, String> state = Collections.emptyMap();
     private int pending;
+    /** Kept in a field because SharedPreferences holds listeners weakly. */
+    private final SharedPreferences.OnSharedPreferenceChangeListener uploadListener =
+            (changed, key) -> runOnUiThread(this::updateControls);
 
     private RadioGroup accessGroup;
     private RadioGroup scenarioGroup;
@@ -134,6 +157,9 @@ public final class MainActivity extends Activity {
     private TextView steps;
     private EditText notes;
     private CheckBox bugreport;
+    private TextView intro;
+    private Button addScreenshots;
+    private Button removeScreenshots;
     private TextView waiting;
     private Button allow;
     private Button takeBugreport;
@@ -141,7 +167,10 @@ public final class MainActivity extends Activity {
     private Button mark;
     private Button stop;
     private Button collect;
+    private Button send;
     private Button again;
+    private Button testerCode;
+    private TextView uploadState;
     private TextView status;
 
     @Override
@@ -152,8 +181,7 @@ public final class MainActivity extends Activity {
         access = Access.valueOf(prefs.getString("access", defaultAccess().name()));
         capture = access.open(this);
 
-        TextView intro = new TextView(this);
-        intro.setText(INTRO);
+        intro = new TextView(this);
 
         accessGroup = new RadioGroup(this);
         accessGroup.setId(ACCESS_GROUP_ID);
@@ -206,6 +234,13 @@ public final class MainActivity extends Activity {
                 + " get kernel logs and crash files with Shizuku.");
         bugreport.setChecked(access == Access.SHIZUKU);
 
+        addScreenshots = secondaryButton("Add screenshots", v -> pickScreenshots());
+        removeScreenshots = secondaryButton("Remove screenshots", v ->
+                perform("Removing the screenshots", () -> {
+                    deleteScreenshots();
+                    return "Screenshots removed.";
+                }));
+
         start = button("Start capture", v -> {
             String scenario = selected().id;
             if (access == Access.NONE) {
@@ -221,19 +256,30 @@ public final class MainActivity extends Activity {
         stop = button("Stop and share", v -> {
             Scenario scenario = scenario(state.get("scenario"));
             String text = notesText(scenario);
+            String json = reportJson(scenario);
             boolean report = includeBugreport();
             Capture current = capture;
-            perform(packingLabel("Stopping"),
-                    () -> share(Archives.finish(this, current.stop(scenario.id, text, report))));
+            perform(packingLabel("Stopping"), () -> share(
+                    Archives.finish(this, current.stop(scenario.id, text, report), json)));
         });
         collect = button("Collect now and share", v -> {
             Scenario scenario = selected();
             String text = notesText(scenario);
+            String json = reportJson(scenario);
             boolean report = includeBugreport();
             Capture current = capture;
-            perform(packingLabel("Collecting"),
-                    () -> share(Archives.finish(this, current.collect(scenario.id, text, report))));
+            perform(packingLabel("Collecting"), () -> share(
+                    Archives.finish(this, current.collect(scenario.id, text, report), json)));
         });
+        send = button("Send to PixelOS", v -> {
+            File archive = Archives.list(this)[0];
+            perform("Preparing to send", () -> {
+                UploadJob.start(this, archive);
+                return "";
+            });
+        });
+        uploadState = new TextView(this);
+        testerCode = secondaryButton("", v -> askTesterCode());
         again = secondaryButton("Share last logs", v -> {
             File[] archives = Archives.list(this);
             if (archives.length > 0) {
@@ -258,13 +304,17 @@ public final class MainActivity extends Activity {
         content.addView(scenarioGroup);
         content.addView(steps);
         content.addView(notes);
+        content.addView(addScreenshots);
+        content.addView(removeScreenshots);
         content.addView(bugreport);
         content.addView(takeBugreport);
         content.addView(waiting);
-        for (Button button : new Button[] {start, mark, stop, collect, again}) {
+        for (Button button : new Button[] {start, mark, stop, collect, send, again}) {
             content.addView(button);
         }
+        content.addView(uploadState);
         content.addView(status);
+        content.addView(testerCode);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFitsSystemWindows(true);
@@ -286,12 +336,14 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Shizuku.setListener(this::refresh);
+        prefs.registerOnSharedPreferenceChangeListener(uploadListener);
         refresh();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        prefs.unregisterOnSharedPreferenceChangeListener(uploadListener);
         Shizuku.setListener(null);
     }
 
@@ -395,6 +447,97 @@ public final class MainActivity extends Activity {
         return "Problem: " + scenario.title + "\nRun with: " + access + "\n\n" + notes.getText();
     }
 
+    /** report.json, which the report server's triage reads. */
+    private String reportJson(Scenario scenario) {
+        try {
+            return new JSONObject()
+                    .put("description", notes.getText().toString().trim())
+                    .put("problem", scenario.id)
+                    .put("problem_title", scenario.title)
+                    .put("run_with", access.name())
+                    .put("device", Build.DEVICE)
+                    .put("model", Build.MODEL)
+                    .put("build", Build.DISPLAY)
+                    .put("fingerprint", Build.FINGERPRINT)
+                    .put("app_version", getPackageManager()
+                            .getPackageInfo(getPackageName(), 0).versionName)
+                    .toString(2);
+        } catch (JSONException | PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private void pickScreenshots() {
+        startActivityForResult(new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+                .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MAX_SCREENSHOTS), PICK_SCREENSHOTS);
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_SCREENSHOTS || result != RESULT_OK || data == null) {
+            return;
+        }
+        List<Uri> uris = new ArrayList<>();
+        ClipData clip = data.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                uris.add(clip.getItemAt(i).getUri());
+            }
+        } else if (data.getData() != null) {
+            uris.add(data.getData());
+        }
+        perform("Adding the screenshots", () -> {
+            deleteScreenshots();
+            File dir = Archives.screenshotsDir(this);
+            if (!dir.isDirectory() && !dir.mkdirs()) {
+                throw new IOException("Cannot create " + dir);
+            }
+            int n = 0;
+            for (Uri uri : uris) {
+                String type = MimeTypeMap.getSingleton()
+                        .getExtensionFromMimeType(getContentResolver().getType(uri));
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    if (in == null) {
+                        throw new IOException("Cannot read " + uri);
+                    }
+                    Files.copy(in, new File(dir,
+                            "screenshot-" + ++n + "." + (type == null ? "png" : type)).toPath());
+                }
+            }
+            return "";
+        });
+    }
+
+    private void deleteScreenshots() throws IOException {
+        for (File file : Archives.screenshots(this)) {
+            Files.delete(file.toPath());
+        }
+    }
+
+    private void askTesterCode() {
+        EditText code = new EditText(this);
+        code.setHint("pxr_...");
+        code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+                .setTitle("Tester code")
+                .setMessage("Paste the code a PixelOS developer gave you. Without a code you can"
+                        + " still share logs yourself.\n\n" + UPLOAD_PRIVACY)
+                .setView(code)
+                .setPositiveButton("Save", (d, which) -> {
+                    String text = code.getText().toString().trim();
+                    if (!text.isEmpty()) {
+                        askForNotifications();
+                        perform("Checking the code", () -> Reports.saveCode(this, text));
+                    }
+                })
+                .setNegativeButton("Cancel", null);
+        if (Reports.enabled(this)) {
+            dialog.setNeutralButton("Remove code", (d, which) -> Reports.removeCode(this));
+        }
+        dialog.show();
+    }
+
     private void askForNotifications() {
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -483,11 +626,29 @@ public final class MainActivity extends Activity {
         show(collect, ready && !active);
         show(mark, ready && running);
         show(stop, ready && active);
-        show(again, Archives.list(this).length > 0);
+        boolean uploads = Reports.enabled(this);
+        intro.setText(INTRO + (uploads ? UPLOAD_PRIVACY : SHARE_PRIVACY));
+        stop.setText(uploads ? "Stop" : "Stop and share");
+        collect.setText(uploads ? "Collect now" : "Collect now and share");
+        testerCode.setText(uploads ? "Tester code: " + prefs.getString(Reports.TESTER, "")
+                : "I have a tester code");
+        int screenshots = Archives.screenshots(this).length;
+        addScreenshots.setText(screenshots == 0 ? "Add screenshots"
+                : "Change screenshots (" + screenshots + " added)");
+        show(removeScreenshots, screenshots > 0);
+        File[] archives = Archives.list(this);
+        show(send, uploads && !active && archives.length > 0
+                && archives[0].getName().endsWith(".zip")
+                && !archives[0].getName().equals(prefs.getString(Reports.SENT, null)));
+        String upload = prefs.getString(Reports.UPLOAD_STATE, null);
+        show(uploadState, uploads && upload != null);
+        uploadState.setText(upload);
+        show(again, archives.length > 0);
         boolean chosen = selected() != null;
         start.setEnabled(!busy && idle && chosen);
         collect.setEnabled(!busy && idle && chosen);
-        for (Button button : new Button[] {allow, takeBugreport, mark, stop, again}) {
+        for (Button button : new Button[] {allow, takeBugreport, mark, stop, again, send,
+                addScreenshots, removeScreenshots, testerCode}) {
             button.setEnabled(!busy);
         }
     }
@@ -608,11 +769,15 @@ public final class MainActivity extends Activity {
     }
 
     private String share(File archive) {
+        boolean uploads = Reports.enabled(this);
         runOnUiThread(() -> {
             notes.setText("");
-            startShare(archive);
+            if (!uploads) {
+                startShare(archive);
+            }
         });
-        return "Saved " + archive.getName() + " (" + archive.length() / 1024 + " KiB)";
+        return "Saved " + archive.getName() + " (" + archive.length() / 1024 + " KiB)"
+                + (uploads ? ". Now tap Send to PixelOS." : "");
     }
 
     private void startShare(File archive) {
