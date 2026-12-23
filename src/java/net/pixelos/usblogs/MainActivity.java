@@ -13,28 +13,31 @@ import android.content.IntentSender;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
-import android.content.res.TypedArray;
 import android.database.Cursor;
-import android.graphics.Typeface;
+import android.graphics.Bitmap;
+import android.media.ThumbnailUtils;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.text.InputType;
 import android.util.Log;
-import android.view.Gravity;
+import android.util.Size;
+import android.view.MenuItem;
 import android.view.View;
 import android.webkit.MimeTypeMap;
 import android.widget.Button;
-import android.widget.CheckBox;
+import android.widget.Chronometer;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toolbar;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -56,10 +59,12 @@ import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private static final String INTRO =
-            "Pick what went wrong, tap Start capture and make the problem happen. Then come back"
-            + " and tap Stop and share. If the problem already happened, tap Collect now"
-            + " instead. A capture keeps running when this app is closed.\n\n"
-            + "Logs can contain app names, network names and phone numbers. ";
+            "Pick a problem, tap Start capture and make it happen. Then come back and tap Stop. If"
+            + " it already happened, tap Collect now instead. A capture keeps running when this app"
+            + " is closed.";
+
+    private static final String LOG_CONTENTS =
+            "Logs can contain app names, network names and phone numbers. ";
 
     private static final String SHARE_PRIVACY =
             "Only send them to the developer who asked for them.";
@@ -94,7 +99,7 @@ public final class MainActivity extends Activity {
     private static final Scenario[] SCENARIOS = {
         new Scenario("reboot", "Random reboot, freeze or boot problem",
                 "Start the capture and keep using the phone until it reboots or freezes. When it"
-                + " is back, open this app and tap Stop and share. If it already rebooted, tap"
+                + " is back, open this app and tap Pack the logs. If it already rebooted, tap"
                 + " Collect now as soon as it boots."),
         new Scenario("crash", "App crash or \"isn't responding\"",
                 "Open the app and repeat what makes it crash or freeze. Write the app's name in"
@@ -115,7 +120,7 @@ public final class MainActivity extends Activity {
                 + " Write which SIM slot and carrier you use."),
         new Scenario("battery", "Battery drain, charging or heat",
                 "Start the capture and use the phone normally for at least an hour, or plug in the"
-                + " charger if charging is the problem. Then tap Stop and share."),
+                + " charger if charging is the problem. Then tap Stop."),
         new Scenario("display", "Screen, touch, fingerprint or face unlock",
                 "Repeat the problem: lock and unlock, touch the part of the screen that fails, or"
                 + " use the fingerprint sensor or face unlock."),
@@ -138,12 +143,10 @@ public final class MainActivity extends Activity {
                 "Make the problem happen, then describe what you did and what went wrong."),
     };
 
-    private static final int ACCESS_GROUP_ID = 1;
-    private static final int SCENARIO_GROUP_ID = 2;
-    private static final int NOTES_ID = 3;
-    private static final int BUGREPORT_ID = 4;
-    private static final int FIRST_ACCESS_ID = 10;
-    private static final int FIRST_SCENARIO_ID = 100;
+    private static final String SCENARIO = "scenario";
+
+    private static final String[] ACCESS_TITLES = {
+        "Root", "Shizuku, no root needed", "No root or Shizuku, fewer logs"};
 
     private interface Step {
         String run() throws IOException, InterruptedException;
@@ -168,110 +171,148 @@ public final class MainActivity extends Activity {
     private final SharedPreferences.OnSharedPreferenceChangeListener uploadListener =
             (changed, key) -> runOnUiThread(this::updateControls);
 
-    private RadioGroup accessGroup;
-    private RadioGroup scenarioGroup;
-    private TextView accessState;
+    /** The picked problem, or null. */
+    private Scenario selected;
+    /** The screenshots shown in thumbnails, empty when there are none. */
+    private String shownScreenshots = "";
+
+    private MenuItem testerCode;
+    private MenuItem checkUpdates;
+    private ScrollView scroll;
+    private View updateRow;
+    private TextView updateText;
+    private Button installUpdate;
+    private View capturePanel;
+    private TextView captureTitle;
+    private Chronometer captureTime;
+    private TextView captureDetail;
+    private Button mark;
+    private View saved;
+    private TextView savedTitle;
+    private TextView savedDetail;
+    private Button send;
+    private Button share;
+    private View problem;
+    private TextView problemTitle;
     private TextView steps;
     private EditText notes;
-    private CheckBox bugreport;
-    private TextView intro;
+    private LinearLayout thumbnails;
     private Button addScreenshots;
     private Button removeScreenshots;
-    private TextView waiting;
-    private Button allow;
+    private Switch bugreport;
+    private View bugreportDetail;
     private Button takeBugreport;
-    private Button start;
-    private Button mark;
-    private Button stop;
-    private Button collect;
-    private Button send;
-    private Button again;
-    private Button testerCode;
-    private Button updates;
-    private TextView uploadState;
+    private TextView waiting;
+    private View accessRow;
+    private TextView accessTitle;
+    private TextView accessState;
+    private View statusRow;
+    private View progress;
     private TextView status;
+    private Button collect;
+    private Button start;
+    private Button stop;
+    private Button allow;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         access = Access.valueOf(prefs.getString("access", defaultAccess().name()));
         capture = access.open(this);
 
-        intro = new TextView(this);
+        setContentView(R.layout.main);
+        findViews();
+        bugreport.setChecked(access == Access.SHIZUKU);
+        setListeners();
 
-        accessGroup = new RadioGroup(this);
-        accessGroup.setId(ACCESS_GROUP_ID);
-        addRadio(accessGroup, FIRST_ACCESS_ID + Access.ROOT.ordinal(), "Root");
-        addRadio(accessGroup, FIRST_ACCESS_ID + Access.SHIZUKU.ordinal(), "Shizuku, no root needed");
-        addRadio(accessGroup, FIRST_ACCESS_ID + Access.NONE.ordinal(),
-                "Neither: fewer logs, plus a system bug report");
-        accessGroup.check(FIRST_ACCESS_ID + access.ordinal());
-        accessGroup.setOnCheckedChangeListener((group, id) -> {
-            access = Access.values()[id - FIRST_ACCESS_ID];
-            capture = access.open(this);
-            prefs.edit().putString("access", access.name()).apply();
-            bugreport.setChecked(access == Access.SHIZUKU);
-            refresh();
-        });
+        registerReceiver(installResult, new IntentFilter(ACTION_INSTALL_RESULT),
+                RECEIVER_NOT_EXPORTED);
+        if (savedInstanceState == null) {
+            addSharedBugreport(getIntent());
+            findUpdate();
+        } else if (savedInstanceState.containsKey(SCENARIO)) {
+            selected = scenario(savedInstanceState.getString(SCENARIO));
+        }
+    }
 
-        accessState = new TextView(this);
-        allow = secondaryButton("Allow Shizuku access", v -> {
+    private void findViews() {
+        Toolbar toolbar = findViewById(R.id.toolbar);
+        toolbar.inflateMenu(R.menu.main);
+        testerCode = toolbar.getMenu().findItem(R.id.tester_code);
+        checkUpdates = toolbar.getMenu().findItem(R.id.check_updates);
+        toolbar.setOnMenuItemClickListener(this::onMenuItem);
+        scroll = findViewById(R.id.scroll);
+        updateRow = findViewById(R.id.update_row);
+        updateText = findViewById(R.id.update_text);
+        installUpdate = findViewById(R.id.install_update);
+        capturePanel = findViewById(R.id.capture_panel);
+        captureTitle = findViewById(R.id.capture_title);
+        captureTime = findViewById(R.id.capture_time);
+        captureDetail = findViewById(R.id.capture_detail);
+        mark = findViewById(R.id.mark);
+        saved = findViewById(R.id.saved);
+        savedTitle = findViewById(R.id.saved_title);
+        savedDetail = findViewById(R.id.saved_detail);
+        send = findViewById(R.id.send);
+        share = findViewById(R.id.share);
+        problem = findViewById(R.id.problem);
+        problemTitle = findViewById(R.id.problem_title);
+        steps = findViewById(R.id.steps);
+        notes = findViewById(R.id.notes);
+        thumbnails = findViewById(R.id.thumbnails);
+        addScreenshots = findViewById(R.id.add_screenshots);
+        removeScreenshots = findViewById(R.id.remove_screenshots);
+        bugreport = findViewById(R.id.bugreport);
+        bugreportDetail = findViewById(R.id.bugreport_detail);
+        takeBugreport = findViewById(R.id.take_bugreport);
+        waiting = findViewById(R.id.waiting);
+        accessRow = findViewById(R.id.access);
+        accessTitle = findViewById(R.id.access_title);
+        accessState = findViewById(R.id.access_state);
+        statusRow = findViewById(R.id.status_row);
+        progress = findViewById(R.id.progress);
+        status = findViewById(R.id.status);
+        collect = findViewById(R.id.collect);
+        start = findViewById(R.id.start);
+        stop = findViewById(R.id.stop);
+        allow = findViewById(R.id.allow);
+    }
+
+    private void setListeners() {
+        problem.setOnClickListener(v -> pickScenario());
+        accessRow.setOnClickListener(v -> pickAccess());
+        allow.setOnClickListener(v -> {
             try {
                 Shizuku.requestPermission();
             } catch (IOException e) {
-                status.setText(reason(e));
+                showStatus(reason(e));
             }
         });
-        takeBugreport = secondaryButton("Take a bug report", v -> openBugreport());
-        waiting = new TextView(this);
-
-        scenarioGroup = new RadioGroup(this);
-        scenarioGroup.setId(SCENARIO_GROUP_ID);
-        for (int i = 0; i < SCENARIOS.length; i++) {
-            addRadio(scenarioGroup, FIRST_SCENARIO_ID + i, SCENARIOS[i].title);
-        }
-        steps = new TextView(this);
-        scenarioGroup.setOnCheckedChangeListener((group, id) -> {
-            steps.setText(selected().steps);
-            updateControls();
-        });
-
-        notes = new EditText(this);
-        notes.setId(NOTES_ID);
-        notes.setHint("What happened, and when?");
-        notes.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        notes.setMinLines(3);
-        notes.setGravity(Gravity.TOP | Gravity.START);
-
-        bugreport = new CheckBox(this);
-        bugreport.setId(BUGREPORT_ID);
-        bugreport.setText("Add a full bug report. It takes 2 to 3 minutes and is the only way to"
-                + " get kernel logs and crash files with Shizuku.");
-        bugreport.setChecked(access == Access.SHIZUKU);
-
-        addScreenshots = secondaryButton("Add screenshots", v -> pickScreenshots());
-        removeScreenshots = secondaryButton("Remove screenshots", v ->
-                perform("Removing the screenshots", () -> {
-                    deleteScreenshots();
-                    return "Screenshots removed.";
-                }));
-
-        start = button("Start capture", v -> {
-            String scenario = selected().id;
+        takeBugreport.setOnClickListener(v -> openBugreport());
+        addScreenshots.setOnClickListener(v -> pickScreenshots());
+        removeScreenshots.setOnClickListener(v -> perform("Removing the screenshots", () -> {
+            deleteScreenshots();
+            return "";
+        }));
+        start.setOnClickListener(v -> {
+            if (selected == null) {
+                pickScenario();
+                return;
+            }
+            String scenario = selected.id;
             if (access == Access.NONE) {
                 askForNotifications();
             }
             Capture current = capture;
+            scroll.scrollTo(0, 0);
             perform("Starting", () -> current.start(scenario));
         });
-        mark = secondaryButton("Mark: the problem is happening now", v -> {
+        mark.setOnClickListener(v -> {
             Capture current = capture;
             perform("Marking", current::mark);
         });
-        stop = button("Stop and share", v -> {
+        stop.setOnClickListener(v -> {
             Scenario scenario = scenario(state.get("scenario"));
             String text = notesText(scenario);
             String json = reportJson(scenario);
@@ -280,8 +321,12 @@ public final class MainActivity extends Activity {
             perform(packingLabel("Stopping"), () -> share(
                     Archives.finish(this, current.stop(scenario.id, text, report), json)));
         });
-        collect = button("Collect now and share", v -> {
-            Scenario scenario = selected();
+        collect.setOnClickListener(v -> {
+            if (selected == null) {
+                pickScenario();
+                return;
+            }
+            Scenario scenario = selected;
             String text = notesText(scenario);
             String json = reportJson(scenario);
             boolean report = includeBugreport();
@@ -289,77 +334,85 @@ public final class MainActivity extends Activity {
             perform(packingLabel("Collecting"), () -> share(
                     Archives.finish(this, current.collect(scenario.id, text, report), json)));
         });
-        send = button("Send to PixelOS", v -> {
+        send.setOnClickListener(v -> {
             File archive = Archives.list(this)[0];
             perform("Preparing to send", () -> {
                 UploadJob.start(this, archive);
                 return "";
             });
         });
-        uploadState = new TextView(this);
-        testerCode = secondaryButton("", v -> askTesterCode());
-        updates = secondaryButton("", v -> {
-            Updater.Release release = update;
-            if (release == null) {
-                perform("Checking for updates", () -> {
-                    update = Updater.check(this);
-                    return update == null ? "This is the latest version."
-                            : "Version " + update.version + " is available.";
-                });
-            } else {
-                perform("Downloading version " + release.version, () -> {
-                    Updater.install(this, release, installReceiver());
-                    return "";
-                });
-            }
-        });
-        again = secondaryButton("Share last logs", v -> {
+        share.setOnClickListener(v -> {
             File[] archives = Archives.list(this);
             if (archives.length > 0) {
                 startShare(archives[0]);
             }
         });
+        installUpdate.setOnClickListener(v -> {
+            Updater.Release release = update;
+            perform("Downloading version " + release.version, () -> {
+                Updater.install(this, release, installReceiver());
+                return "";
+            });
+        });
+    }
 
-        status = new TextView(this);
-        status.setTypeface(Typeface.MONOSPACE);
-        status.setTextIsSelectable(true);
-        status.setPadding(0, pad, 0, 0);
-
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(pad, pad, pad, pad);
-        content.addView(intro);
-        content.addView(heading("Run with", pad));
-        content.addView(accessGroup);
-        content.addView(accessState);
-        content.addView(allow);
-        content.addView(heading("What went wrong?", pad));
-        content.addView(scenarioGroup);
-        content.addView(steps);
-        content.addView(notes);
-        content.addView(addScreenshots);
-        content.addView(removeScreenshots);
-        content.addView(bugreport);
-        content.addView(takeBugreport);
-        content.addView(waiting);
-        for (Button button : new Button[] {start, mark, stop, collect, send, again}) {
-            content.addView(button);
+    private boolean onMenuItem(MenuItem item) {
+        if (item == testerCode) {
+            askTesterCode();
+        } else if (item == checkUpdates) {
+            perform("Checking for updates", () -> {
+                update = Updater.check(this);
+                return update == null ? "This is the latest version." : "";
+            });
+        } else {
+            new AlertDialog.Builder(this)
+                    .setTitle("Privacy")
+                    .setMessage(LOG_CONTENTS
+                            + (Reports.enabled(this) ? UPLOAD_PRIVACY : SHARE_PRIVACY))
+                    .setPositiveButton("Close", null)
+                    .show();
         }
-        content.addView(uploadState);
-        content.addView(status);
-        content.addView(testerCode);
-        content.addView(updates);
+        return true;
+    }
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFitsSystemWindows(true);
-        scroll.addView(content);
-        setContentView(scroll);
+    private void pickScenario() {
+        String[] titles = new String[SCENARIOS.length];
+        int current = -1;
+        for (int i = 0; i < titles.length; i++) {
+            titles[i] = SCENARIOS[i].title;
+            if (SCENARIOS[i] == selected) {
+                current = i;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("What went wrong?")
+                .setSingleChoiceItems(titles, current, (dialog, which) -> {
+                    selected = SCENARIOS[which];
+                    updateControls();
+                    dialog.dismiss();
+                })
+                .show();
+    }
 
-        registerReceiver(installResult, new IntentFilter(ACTION_INSTALL_RESULT),
-                RECEIVER_NOT_EXPORTED);
-        if (savedInstanceState == null) {
-            addSharedBugreport(getIntent());
-            findUpdate();
+    private void pickAccess() {
+        new AlertDialog.Builder(this)
+                .setTitle("Capture with")
+                .setSingleChoiceItems(ACCESS_TITLES, access.ordinal(), (dialog, which) -> {
+                    access = Access.values()[which];
+                    capture = access.open(this);
+                    prefs.edit().putString("access", access.name()).apply();
+                    bugreport.setChecked(access == Access.SHIZUKU);
+                    refresh();
+                    dialog.dismiss();
+                })
+                .show();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (selected != null) {
+            outState.putString(SCENARIO, selected.id);
         }
     }
 
@@ -418,44 +471,6 @@ public final class MainActivity extends Activity {
         } catch (PackageManager.NameNotFoundException e) {
             return false;
         }
-    }
-
-    private void addRadio(RadioGroup group, int id, String label) {
-        RadioButton radio = new RadioButton(this);
-        radio.setId(id);
-        radio.setText(label);
-        group.addView(radio);
-    }
-
-    private Button button(String label, View.OnClickListener listener) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setOnClickListener(listener);
-        return button;
-    }
-
-    private Button secondaryButton(String label, View.OnClickListener listener) {
-        Button button = new Button(this, null, android.R.attr.borderlessButtonStyle);
-        button.setText(label);
-        button.setOnClickListener(listener);
-        return button;
-    }
-
-    private TextView heading(String text, int pad) {
-        TypedArray attributes = obtainStyledAttributes(new int[] {android.R.attr.colorAccent});
-        int accent = attributes.getColor(0, 0);
-        attributes.recycle();
-        TextView heading = new TextView(this);
-        heading.setText(text);
-        heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setTextColor(accent);
-        heading.setPadding(0, pad, 0, 0);
-        return heading;
-    }
-
-    private Scenario selected() {
-        int id = scenarioGroup.getCheckedRadioButtonId();
-        return id == View.NO_ID ? null : SCENARIOS[id - FIRST_SCENARIO_ID];
     }
 
     private static Scenario scenario(String id) {
@@ -579,7 +594,7 @@ public final class MainActivity extends Activity {
         if (code == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             startActivity(result.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class));
         } else if (code != PackageInstaller.STATUS_SUCCESS) {
-            status.setText("The update was not installed: "
+            showStatus("The update was not installed: "
                     + result.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
         }
     }
@@ -591,7 +606,7 @@ public final class MainActivity extends Activity {
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
                 .setTitle("Tester code")
                 .setMessage("Paste the code a PixelOS developer gave you. Without a code you can"
-                        + " still share logs yourself.\n\n" + UPLOAD_PRIVACY)
+                        + " still share logs yourself.\n\n" + LOG_CONTENTS + UPLOAD_PRIVACY)
                 .setView(code)
                 .setPositiveButton("Save", (d, which) -> {
                     String text = code.getText().toString().trim();
@@ -615,24 +630,30 @@ public final class MainActivity extends Activity {
     }
 
     private void openBugreport() {
-        if (Settings.Global.getInt(getContentResolver(),
-                Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 0) {
-            status.setText("Turn on Developer options first: open Settings > About phone and tap"
-                    + " Build number seven times. Then tap Take a bug report again.");
-            return;
+        boolean enabled = Settings.Global.getInt(getContentResolver(),
+                Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0;
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("Take a bug report");
+        if (enabled) {
+            dialog.setMessage("In Developer options, tap Bug report, then Full report. When the"
+                            + " notification says it is ready, tap it and pick PixelOS Logs.")
+                    .setPositiveButton("Open Developer options", (d, which) -> startActivity(
+                            new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)))
+                    .setNegativeButton("Cancel", null);
+        } else {
+            dialog.setMessage("Turn on Developer options first: open Settings > About phone and tap"
+                            + " Build number seven times. Then tap Take a bug report again.")
+                    .setPositiveButton("Close", null);
         }
-        status.setText("In Developer options, tap Bug report, then Full report. When the"
-                + " notification says it is ready, tap it and pick PixelOS Logs.");
-        startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
+        dialog.show();
     }
 
     private void refresh() {
-        accessState.setText(describeAccess());
         if (ready()) {
-            perform("Checking for a running capture", () -> "");
+            perform("", () -> "");
         } else {
             state = Collections.emptyMap();
             updateControls();
+            showStatus(describeAccess());
         }
     }
 
@@ -650,7 +671,7 @@ public final class MainActivity extends Activity {
                 if (!Shizuku.granted()) {
                     return "Shizuku is running. Tap Allow Shizuku access.";
                 }
-                return "Shizuku is ready. Keep the bug report box ticked for kernel dmesg and"
+                return "Shizuku is ready. Keep the bug report switched on for kernel dmesg and"
                         + " crash files.";
             default:
                 if (AppCapture.hasReadLogs(this)) {
@@ -672,13 +693,31 @@ public final class MainActivity extends Activity {
         boolean active = running || "interrupted".equals(value);
         boolean ready = ready();
 
-        for (RadioGroup group : new RadioGroup[] {accessGroup, scenarioGroup}) {
-            for (int i = 0; i < group.getChildCount(); i++) {
-                group.getChildAt(i).setEnabled(!busy && !active);
-            }
+        // Installing an update ends a capture that runs inside this app.
+        show(updateRow, update != null && !active);
+        if (update != null) {
+            updateText.setText("Version " + update.version + " is available");
         }
-        show(allow, access == Access.SHIZUKU && Shizuku.running() && !Shizuku.granted());
+        checkUpdates.setEnabled(!busy && !active);
+        testerCode.setEnabled(!busy);
+        testerCode.setTitle(Reports.enabled(this)
+                ? "Tester code: " + prefs.getString(Reports.TESTER, "") : "Tester code");
+
+        show(capturePanel, active);
+        if (active) {
+            showCapture(running);
+        } else {
+            captureTime.stop();
+        }
+        showSaved(active);
+
+        show(problem, !active);
+        show(steps, !active);
+        problemTitle.setText(selected == null ? "Pick a problem" : selected.title);
+        steps.setText(selected == null ? INTRO + "\n\n" + LOG_CONTENTS : selected.steps);
+        showScreenshots();
         show(bugreport, access != Access.NONE);
+        show(bugreportDetail, access != Access.NONE);
         show(takeBugreport, access == Access.NONE);
         File[] reports = Archives.pending(this);
         show(waiting, reports.length > 0);
@@ -688,42 +727,123 @@ public final class MainActivity extends Activity {
                 bytes += report.length();
             }
             waiting.setText(String.format(Locale.US, "Bug report ready to add (%d file%s, %.1f MB)."
-                    + " It goes into the next archive you share.", reports.length,
+                    + " It goes into the next logs you save.", reports.length,
                     reports.length == 1 ? "" : "s", bytes / 1048576.0));
         }
+        show(accessRow, !active);
+        accessTitle.setText(ACCESS_TITLES[access.ordinal()]);
+        // Until access is ready, the status row shows this text next to the button for it.
+        show(accessState, ready);
+        accessState.setText(describeAccess());
+
+        show(allow, access == Access.SHIZUKU && Shizuku.running() && !Shizuku.granted());
         show(start, ready && !active);
         show(collect, ready && !active);
-        show(mark, ready && running);
         show(stop, ready && active);
-        boolean uploads = Reports.enabled(this);
-        intro.setText(INTRO + (uploads ? UPLOAD_PRIVACY : SHARE_PRIVACY));
-        stop.setText(uploads ? "Stop" : "Stop and share");
-        collect.setText(uploads ? "Collect now" : "Collect now and share");
-        // Installing an update ends a capture that runs inside this app.
-        show(updates, !active);
-        updates.setText(update == null ? "Check for updates"
-                : "Update to version " + update.version);
-        testerCode.setText(uploads ? "Tester code: " + prefs.getString(Reports.TESTER, "")
-                : "I have a tester code");
-        int screenshots = Archives.screenshots(this).length;
-        addScreenshots.setText(screenshots == 0 ? "Add screenshots"
-                : "Change screenshots (" + screenshots + " added)");
-        show(removeScreenshots, screenshots > 0);
-        File[] archives = Archives.list(this);
-        show(send, uploads && !active && archives.length > 0
-                && archives[0].getName().endsWith(".zip")
-                && !archives[0].getName().equals(prefs.getString(Reports.SENT, null)));
-        String upload = prefs.getString(Reports.UPLOAD_STATE, null);
-        show(uploadState, uploads && upload != null);
-        uploadState.setText(upload);
-        show(again, archives.length > 0);
-        boolean chosen = selected() != null;
-        start.setEnabled(!busy && idle && chosen);
-        collect.setEnabled(!busy && idle && chosen);
-        for (Button button : new Button[] {allow, takeBugreport, mark, stop, again, send,
-                addScreenshots, removeScreenshots, testerCode, updates}) {
-            button.setEnabled(!busy);
+        stop.setText(running ? "Stop" : "Pack the logs");
+        start.setEnabled(!busy && idle);
+        collect.setEnabled(!busy && idle);
+        for (View view : new View[] {allow, takeBugreport, mark, stop, share, send, addScreenshots,
+                removeScreenshots, installUpdate, problem, accessRow}) {
+            view.setEnabled(!busy);
         }
+    }
+
+    private void showCapture(boolean running) {
+        String title = scenario(state.get("scenario")).title;
+        show(captureTime, running);
+        show(mark, running);
+        if (!running) {
+            captureTime.stop();
+            captureTitle.setText(title);
+            captureDetail.setText("A reboot cut this capture off. Tap Pack the logs to keep what it"
+                    + " caught and the logs of the crash.");
+            return;
+        }
+        long started = Long.parseLong(state.get("started")) * 1000;
+        captureTitle.setText("Capturing: " + title);
+        captureTime.setBase(SystemClock.elapsedRealtime() - (System.currentTimeMillis() - started));
+        captureTime.start();
+        String marks = state.get("marks");
+        captureDetail.setText(String.format(Locale.US, "Since %s, %.1f MB, %s mark%s\n\n%s",
+                new SimpleDateFormat("HH:mm", Locale.US).format(new Date(started)),
+                Long.parseLong(state.get("size_kb")) / 1024.0, marks, marks.equals("1") ? "" : "s",
+                scenario(state.get("scenario")).steps));
+    }
+
+    /** Shows the newest saved logs and what can be done with them. */
+    private void showSaved(boolean active) {
+        File[] archives = Archives.list(this);
+        show(saved, !active && archives.length > 0);
+        if (archives.length == 0) {
+            return;
+        }
+        boolean uploads = Reports.enabled(this);
+        boolean sent = archives[0].getName().equals(prefs.getString(Reports.SENT, null));
+        boolean sendable = uploads && !sent && archives[0].getName().endsWith(".zip");
+        savedTitle.setText(sent ? "Report sent" : "Logs saved");
+        String detail = String.format(Locale.US, "%s, %.1f MB",
+                new SimpleDateFormat("d MMM, HH:mm", Locale.US)
+                        .format(new Date(archives[0].lastModified())),
+                archives[0].length() / 1048576.0);
+        String upload = prefs.getString(Reports.UPLOAD_STATE, null);
+        if (uploads && upload != null) {
+            detail += "\n\n" + upload;
+        }
+        if (sendable) {
+            detail += "\n\nReports go to the PixelOS developers and an outside AI service that sorts"
+                    + " them.";
+        }
+        if (!uploads) {
+            detail += "\n\n" + LOG_CONTENTS + SHARE_PRIVACY;
+        }
+        savedDetail.setText(detail);
+        show(send, sendable);
+        // Sending comes first while a report waits, so only one button stands out.
+        start.setBackgroundResource(sendable ? R.drawable.button_tonal : R.drawable.button_filled);
+        start.setTextColor(getColorStateList(sendable ? R.color.on_tonal : R.color.on_filled));
+    }
+
+    private void showScreenshots() {
+        File[] files = Archives.screenshots(this);
+        addScreenshots.setText(files.length == 0 ? "Add screenshots" : "Change screenshots");
+        show(removeScreenshots, files.length > 0);
+        show(thumbnails, files.length > 0);
+        StringBuilder names = new StringBuilder();
+        for (File file : files) {
+            names.append(file.getName()).append(file.lastModified());
+        }
+        if (names.toString().equals(shownScreenshots) || isDestroyed()) {
+            return;
+        }
+        shownScreenshots = names.toString();
+        thumbnails.removeAllViews();
+        int size = getResources().getDimensionPixelSize(R.dimen.thumbnail);
+        for (File file : files) {
+            ImageView view = new ImageView(this);
+            view.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            view.setBackgroundResource(R.drawable.box);
+            view.setClipToOutline(true);
+            view.setContentDescription("Screenshot");
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+            params.setMarginEnd(size / 7);
+            thumbnails.addView(view, params);
+            worker.execute(() -> {
+                try {
+                    Bitmap bitmap = ThumbnailUtils.createImageThumbnail(
+                            file, new Size(size, size), null);
+                    runOnUiThread(() -> view.setImageBitmap(bitmap));
+                } catch (IOException e) {
+                    Log.w("PixelOSLogs", "Cannot draw " + file, e);
+                }
+            });
+        }
+    }
+
+    private void showStatus(String text) {
+        status.setText(text);
+        show(statusRow, !text.isEmpty());
+        show(progress, pending > 0);
     }
 
     private static void show(View view, boolean visible) {
@@ -733,7 +853,7 @@ public final class MainActivity extends Activity {
     private void perform(String label, Step step) {
         pending++;
         updateControls();
-        status.setText(label + "...");
+        showStatus(label.isEmpty() ? "" : label + "...");
         Capture current = capture;
         worker.execute(() -> {
             String message;
@@ -755,38 +875,19 @@ public final class MainActivity extends Activity {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            String text = (message.trim() + "\n\n" + describe(result)).trim();
+            String text = message.trim();
             Map<String, String> next = result;
             runOnUiThread(() -> {
                 pending--;
                 state = next;
                 updateControls();
-                status.setText(text);
+                showStatus(text);
             });
         });
     }
 
     private static String reason(IOException e) {
         return e.getMessage() != null ? e.getMessage() : e.toString();
-    }
-
-    private static String describe(Map<String, String> state) {
-        String value = state.get("state");
-        if (value == null) {
-            return "";
-        }
-        if (value.equals("idle")) {
-            return "No capture is running.";
-        }
-        String title = scenario(state.get("scenario")).title;
-        if (value.equals("interrupted")) {
-            return "The \"" + title + "\" capture was cut off by a reboot. Tap Stop and share to"
-                    + " pack what it caught and the logs of the crash.";
-        }
-        String since = new SimpleDateFormat("HH:mm", Locale.US)
-                .format(new Date(Long.parseLong(state.get("started")) * 1000));
-        return String.format(Locale.US, "Capturing \"%s\" since %s: %.1f MB, %s marks.", title,
-                since, Long.parseLong(state.get("size_kb")) / 1024.0, state.get("marks"));
     }
 
     /** Keeps bug reports shared from the system's bug report notification for the next archive. */
@@ -809,8 +910,8 @@ public final class MainActivity extends Activity {
                             StandardCopyOption.REPLACE_EXISTING);
                 }
             }
-            return "Bug report added. Pick what went wrong, describe it, then tap Collect now and"
-                    + " share, or Stop and share if a capture is running.";
+            return "Bug report added. Pick what went wrong, describe it, then tap Collect now, or"
+                    + " Stop if a capture is running.";
         });
     }
 
@@ -845,12 +946,14 @@ public final class MainActivity extends Activity {
         boolean uploads = Reports.enabled(this);
         runOnUiThread(() -> {
             notes.setText("");
+            // It describes the previous report.
+            prefs.edit().remove(Reports.UPLOAD_STATE).apply();
+            scroll.scrollTo(0, 0);
             if (!uploads) {
                 startShare(archive);
             }
         });
-        return "Saved " + archive.getName() + " (" + archive.length() / 1024 + " KiB)"
-                + (uploads ? ". Now tap Send to PixelOS." : "");
+        return "";
     }
 
     private void startShare(File archive) {

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:colorAccent">@color/primary</item>
+    </style>
+
+    <style name="Text" parent="@android:style/TextAppearance.DeviceDefault">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/on_surface</item>
+    </style>
+
+    <style name="Text.Large">
+        <item name="android:textSize">20sp</item>
+    </style>
+
+    <style name="Text.Small">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/on_surface_variant</item>
+    </style>
+
+    <style name="Text.Label">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/primary</item>
+        <item name="android:textFontWeight">500</item>
+    </style>
+
+    <style name="Button" parent="@android:style/Widget.DeviceDefault.Button.Borderless">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textFontWeight">500</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="Button.Filled">
+        <item name="android:background">@drawable/button_filled</item>
+        <item name="android:textColor">@color/on_filled</item>
+    </style>
+
+    <style name="Button.Tonal">
+        <item name="android:background">@drawable/button_tonal</item>
+        <item name="android:textColor">@color/on_tonal</item>
+    </style>
+
+    <style name="Button.Text">
+        <item name="android:background">@drawable/button_text</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:textColor">@color/on_text_button</item>
+    </style>
+</resources>

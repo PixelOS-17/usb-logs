@@ -6,8 +6,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 top=${1:-$here/../../pixelos}
 api=36
 min_api=34
-version_code=14
-version_name=2.12
+version_code=15
+version_name=2.13
 
 jdk=$top/prebuilts/jdk/jdk21/linux-x86/bin
 tools=$top/prebuilts/sdk/tools/linux
@@ -17,7 +17,7 @@ out=$here/out
 key=$here/key/usblogs.jks
 
 rm -rf "$out"
-mkdir -p "$out/classes" "$out/dex"
+mkdir -p "$out/classes" "$out/dex" "$out/gen"
 
 if [ ! -f "$key" ]; then
 	mkdir -p "$(dirname "$key")"
@@ -26,17 +26,18 @@ if [ ! -f "$key" ]; then
 		-dname "CN=PixelOS USB Logs" >/dev/null
 fi
 
+"$tools/bin/aapt2" compile --dir "$src/res" -o "$out/res.zip"
+"$tools/bin/aapt2" link -o "$out/unaligned.apk" -I "$android_jar" "$out/res.zip" \
+	--manifest "$src/AndroidManifest.xml" -A "$src/assets" --java "$out/gen" \
+	--min-sdk-version "$min_api" --target-sdk-version "$api" \
+	--version-code "$version_code" --version-name "$version_name"
+
 "$jdk/javac" -source 8 -target 8 -bootclasspath "$android_jar:$tools/bin/core-lambda-stubs.jar" -Xlint:-options \
-	-d "$out/classes" $(find "$src/java" -name '*.java')
+	-d "$out/classes" $(find "$src/java" "$out/gen" -name '*.java')
 
 "$jdk/java" -cp "$top/prebuilts/r8/r8.jar" com.android.tools.r8.D8 --release \
 	--min-api "$min_api" --lib "$android_jar" --output "$out/dex" \
 	$(find "$out/classes" -name '*.class')
-
-"$tools/bin/aapt2" link -o "$out/unaligned.apk" -I "$android_jar" \
-	--manifest "$src/AndroidManifest.xml" -A "$src/assets" \
-	--min-sdk-version "$min_api" --target-sdk-version "$api" \
-	--version-code "$version_code" --version-name "$version_name"
 
 python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1], "a", zipfile.ZIP_DEFLATED).write(sys.argv[2], "classes.dex")' \
 	"$out/unaligned.apk" "$out/dex/classes.dex"
