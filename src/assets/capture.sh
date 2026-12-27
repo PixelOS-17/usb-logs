@@ -256,6 +256,13 @@ scenario_state() {
 			[ -d "$d" ] && section du -k -d 3 "$d"
 		done
 		;;
+	other)
+		# Game Dashboard is part of Play services and is disabled in its manifest. These show whether
+		# the phone declares the game service features and whether the components were enabled.
+		filtered game pm list features
+		section cmd overlay lookup android android:string/config_systemGameService
+		filtered 'versionName|versionCode|lastUpdateTime|gp\.gameservice' dumpsys package com.google.android.gms
+		;;
 	esac
 }
 
