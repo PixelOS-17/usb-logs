@@ -18,6 +18,8 @@ enum Problem {
             R.array.steps_battery, 0, R.string.prompt_battery, false),
     DISPLAY("display", R.drawable.ic_display, R.string.problem_display,
             R.array.steps_display, 0, R.string.prompt_display, false),
+    WAKE("wake", R.drawable.ic_power, R.string.problem_wake,
+            R.array.steps_wake, R.string.note_wake, R.string.prompt_wake, false),
     VIDEO("video", R.drawable.ic_video, R.string.problem_video,
             R.array.steps_video, 0, R.string.prompt_video, true),
     LAG("lag", R.drawable.ic_lag, R.string.problem_lag,

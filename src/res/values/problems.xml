@@ -66,6 +66,15 @@
         <item>Come back here and stop the capture.</item>
     </string-array>
 
+    <string name="problem_wake">Screen doesn’t turn on</string>
+    <string name="prompt_wake">How many presses did it take, and how long had the screen been off?</string>
+    <string name="note_wake">Without root or Shizuku, also tap Add a system bug report after you stop.</string>
+    <string-array name="steps_wake">
+        <item>Start the capture and use the phone as usual.</item>
+        <item>When the power button doesn’t turn the screen on, keep pressing until it does.</item>
+        <item>Open this app right away and stop the capture.</item>
+    </string-array>
+
     <string name="problem_video">Video playback</string>
     <string name="prompt_video">Which app and resolution, and at what time did it freeze?</string>
     <string-array name="steps_video">

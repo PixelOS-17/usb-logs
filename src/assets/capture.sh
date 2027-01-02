@@ -11,7 +11,7 @@ last=$base/last
 tag=PixelOSLogs
 
 # The ids must match Problem.java.
-scenarios="reboot crash usb camera audio network battery display video lag captions other"
+scenarios="reboot crash usb camera audio network battery display wake video lag captions other"
 
 show_files() {
 	for f in "$@"; do
@@ -225,6 +225,9 @@ scenario_state() {
 	display)
 		dump SurfaceFlinger display input fingerprint face biometric
 		;;
+	wake)
+		dump SurfaceFlinger display input power window sensorservice
+		;;
 	video)
 		dump SurfaceFlinger display media.resource_manager media.audio_flinger
 		;;
@@ -283,7 +286,7 @@ scenario_files() {
 	battery)
 		dumpsys batterystats > "$dir/batterystats.txt" 2>&1
 		;;
-	display)
+	display|wake)
 		dump_systemui
 		;;
 	video)
@@ -307,6 +310,16 @@ scenario_poll() {
 		;;
 	reboot|battery)
 		poll battery_state 10 > "$dir/battery.txt" 2>&1 &
+		echo $! >> "$dir/pids"
+		;;
+	wake)
+		# Shows whether a press of the power button reached the kernel. getevent also reports every
+		# touch, which would give away the PIN, so only these keys are kept.
+		{
+			getevent -lt 2>&1 &
+			echo $! >> "$dir/pids"
+			wait
+		} | grep --line-buffered -E 'add device|name:|KEY_(POWER|WAKEUP)' > "$dir/power-key.txt" &
 		echo $! >> "$dir/pids"
 		;;
 	video)

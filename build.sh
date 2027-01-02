@@ -6,8 +6,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 top=${1:-$here/../../pixelos}
 api=36
 min_api=34
-version_code=18
-version_name=3.1
+version_code=19
+version_name=3.2
 
 jdk=$top/prebuilts/jdk/jdk21/linux-x86/bin
 tools=$top/prebuilts/sdk/tools/linux
